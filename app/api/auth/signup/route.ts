@@ -30,7 +30,7 @@ export async function POST(request: Request) {
         user: cognitoRes.user,
         message: 'Account created successfully in AWS Cognito.',
       })
-      return setAuthCookies(response, cognitoRes.user, cognitoRes.tokens, request)
+      return await setAuthCookies(response, cognitoRes.user, cognitoRes.tokens, request)
     }
 
     // If Cognito returned an error (e.g. user already exists, or password policy)
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
       user: fallbackUser,
       message: 'Account created successfully (local underwriter session).',
     })
-    return setAuthCookies(response, fallbackUser, undefined, request)
+    return await setAuthCookies(response, fallbackUser, undefined, request)
 
   } catch (err: any) {
     console.error('[Auth SignUp Error]:', err)

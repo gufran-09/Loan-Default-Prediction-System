@@ -22,7 +22,7 @@ export async function POST(request: Request) {
         user: cognitoRes.user,
         message: 'Signed in successfully via AWS Cognito.',
       })
-      return setAuthCookies(response, cognitoRes.user, cognitoRes.tokens, request)
+      return await setAuthCookies(response, cognitoRes.user, cognitoRes.tokens, request)
     }
 
     // If Cognito returned invalid credentials
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
           user,
           message: 'Signed in successfully via Supabase.',
         })
-        return setAuthCookies(response, user, undefined, request)
+        return await setAuthCookies(response, user, undefined, request)
       }
     } catch {}
 
@@ -65,9 +65,9 @@ export async function POST(request: Request) {
       const response = NextResponse.json({
         success: true,
         user: devUser,
-        message: 'Signed in successfully (local session).',
+        message: 'Signed in successfully (JWT session).',
       })
-      return setAuthCookies(response, devUser, undefined, request)
+      return await setAuthCookies(response, devUser, undefined, request)
     }
 
     return NextResponse.json(

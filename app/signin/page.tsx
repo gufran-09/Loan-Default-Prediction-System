@@ -30,7 +30,9 @@ export default function SignInPage() {
         return;
       }
 
-      window.location.href = "/borrowers";
+      const params = new URLSearchParams(window.location.search)
+      const redirectTo = params.get('redirect')
+      window.location.href = redirectTo && redirectTo.startsWith('/') ? redirectTo : '/'
     } catch (err: any) {
       setError(err?.message || "Failed to sign in. Please try again.");
       setLoading(false);

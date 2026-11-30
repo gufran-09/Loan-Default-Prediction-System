@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { verifyCognitoToken } from './cognitoJwt'
+import { signSessionJwt, verifySessionJwt } from './jwt'
 
 export interface SessionUser {
   id: string
@@ -8,38 +9,103 @@ export interface SessionUser {
   role?: string
 }
 
-const SESSION_COOKIE_NAME = 'aegis_session'
-const COGNITO_ID_TOKEN_NAME = 'cognito_id_token'
-const COGNITO_ACCESS_TOKEN_NAME = 'cognito_access_token'
+export const SESSION_COOKIE_NAME = 'aegis_session'
+export const JWT_COOKIE_NAME = 'aegis_jwt'
+export const COGNITO_ID_TOKEN_NAME = 'cognito_id_token'
+export const COGNITO_ACCESS_TOKEN_NAME = 'cognito_access_token'
 
-export const DEFAULT_PUBLIC_USER: SessionUser = {
-  id: 'risk-officer',
-  email: 'officer@aegisrisk.io',
-  name: 'Risk Officer',
-  role: 'Underwriter',
+/**
+ * Verifies the incoming request's JWT (Cognito RS256 token or signed HS256 session JWT)
+ * from either the Authorization Bearer header or HttpOnly cookies.
+ * Returns null if unauthenticated or token is invalid/expired.
+ */
+export async function getSessionUser(request: Request): Promise<SessionUser | null> {
+  const authHeader = request.headers.get('authorization') || ''
+  const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+    ? authHeader.slice(7).trim()
+    : ''
+
+  const cookies = parseCookies(request.headers.get('cookie') || '')
+
+  // 1. Check Bearer token (could be Cognito JWT or HS256 Session JWT)
+  if (bearerToken) {
+    const cognitoUser = await verifyCognitoToken(bearerToken)
+    if (cognitoUser) {
+      return {
+        id: cognitoUser.sub,
+        email: cognitoUser.email || cognitoUser.username || 'officer@loansentry.in',
+        name: cognitoUser.username || cognitoUser.email?.split('@')[0] || 'Risk Officer',
+        role: cognitoUser.groups?.[0] || 'Underwriter',
+      }
+    }
+    const jwtUser = await verifySessionJwt(bearerToken)
+    if (jwtUser) {
+      return {
+        id: jwtUser.sub,
+        email: jwtUser.email,
+        name: jwtUser.name,
+        role: jwtUser.role || 'Underwriter',
+      }
+    }
+  }
+
+  // 2. Check Cognito HttpOnly JWT cookies
+  const cognitoToken = cookies[COGNITO_ID_TOKEN_NAME] || cookies[COGNITO_ACCESS_TOKEN_NAME]
+  if (cognitoToken) {
+    const cognitoUser = await verifyCognitoToken(cognitoToken)
+    if (cognitoUser) {
+      return {
+        id: cognitoUser.sub,
+        email: cognitoUser.email || cognitoUser.username || 'officer@loansentry.in',
+        name: cognitoUser.username || cognitoUser.email?.split('@')[0] || 'Risk Officer',
+        role: cognitoUser.groups?.[0] || 'Underwriter',
+      }
+    }
+  }
+
+  // 3. Check signed HS256 Session JWT cookie
+  const sessionJwt = cookies[JWT_COOKIE_NAME]
+  if (sessionJwt) {
+    const jwtUser = await verifySessionJwt(sessionJwt)
+    if (jwtUser) {
+      return {
+        id: jwtUser.sub,
+        email: jwtUser.email,
+        name: jwtUser.name,
+        role: jwtUser.role || 'Underwriter',
+      }
+    }
+  }
+
+  return null
 }
 
 /**
- * Returns the active workspace user (direct access enabled without login gate)
+ * Mints a signed HS256 session JWT and attaches auth cookies to a NextResponse
  */
-export async function getSessionUser(_request: Request): Promise<SessionUser> {
-  return DEFAULT_PUBLIC_USER
-}
-
-/**
- * Attaches auth session cookies to a NextResponse
- */
-export function setAuthCookies(
+export async function setAuthCookies(
   response: NextResponse,
   user: SessionUser,
   tokens?: { idToken?: string; accessToken?: string },
   request?: Request
-): NextResponse {
+): Promise<NextResponse> {
   const maxAge = 60 * 60 * 24 * 7 // 7 days
   const forwardedProto = request?.headers.get('x-forwarded-proto')
   const isHttps =
     forwardedProto === 'https' ||
     Boolean(request?.url?.startsWith('https://'))
+
+  const signedJwt = await signSessionJwt(user, maxAge)
+
+  response.cookies.set({
+    name: JWT_COOKIE_NAME,
+    value: signedJwt,
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: 'lax',
+    path: '/',
+    maxAge,
+  })
 
   response.cookies.set({
     name: SESSION_COOKIE_NAME,
@@ -82,6 +148,7 @@ export function setAuthCookies(
  * Clears auth session cookies from a NextResponse
  */
 export function clearAuthCookies(response: NextResponse): NextResponse {
+  response.cookies.delete(JWT_COOKIE_NAME)
   response.cookies.delete(SESSION_COOKIE_NAME)
   response.cookies.delete(COGNITO_ID_TOKEN_NAME)
   response.cookies.delete(COGNITO_ACCESS_TOKEN_NAME)

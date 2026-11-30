@@ -16,6 +16,39 @@ const nav = [
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [sessionUser, setSessionUser] = useState<{
+    name?: string
+    email?: string
+    role?: string
+  } | null>(null)
+
+  useEffect(() => {
+    fetch('/api/auth/me')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.authenticated && d.user) {
+          setSessionUser(d.user)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  const handleSignOut = async () => {
+    try {
+      await fetch('/api/auth/signout', { method: 'POST' })
+    } finally {
+      window.location.href = '/signin'
+    }
+  }
+
+  const displayName = sessionUser?.name || sessionUser?.email?.split('@')[0] || 'Risk Officer'
+  const displaySub = sessionUser?.email || sessionUser?.role || 'JWT Verified Session'
+  const initials = displayName
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase() || '')
+    .join('') || 'RO'
 
   // Close mobile drawer on route change
   useEffect(() => {
@@ -76,12 +109,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="border-t p-4">
           <div className="flex items-center gap-3 rounded-lg bg-muted/40 p-3">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono text-xs font-semibold text-primary">
-              RO
+              {initials}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-foreground">Risk Officer</p>
-              <p className="truncate text-[10px] text-muted-foreground">Institutional Risk</p>
+              <p className="truncate text-xs font-semibold text-foreground">{displayName}</p>
+              <p className="truncate text-[10px] text-muted-foreground">{displaySub}</p>
             </div>
+            <button
+              onClick={handleSignOut}
+              title="Sign out"
+              aria-label="Sign out"
+              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive transition-colors"
+            >
+              <LogOut className="size-4" />
+            </button>
           </div>
         </div>
       </aside>
@@ -134,12 +175,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div className="border-t p-4">
               <div className="flex items-center gap-3 rounded-lg bg-muted/40 p-3">
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono text-xs font-semibold text-primary">
-                  RO
+                  {initials}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-foreground">Risk Officer</p>
-                  <p className="truncate text-[10px] text-muted-foreground">Active Session</p>
+                  <p className="truncate text-xs font-semibold text-foreground">{displayName}</p>
+                  <p className="truncate text-[10px] text-muted-foreground">{displaySub}</p>
                 </div>
+                <button
+                  onClick={handleSignOut}
+                  title="Sign out"
+                  aria-label="Sign out"
+                  className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive transition-colors"
+                >
+                  <LogOut className="size-4" />
+                </button>
               </div>
             </div>
           </div>
@@ -173,12 +222,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <div className="hidden text-right md:block">
-              <p className="text-sm font-semibold leading-tight text-foreground">Risk Officer</p>
-              <p className="text-[11px] text-muted-foreground">Credit Risk Workspace</p>
+              <p className="text-sm font-semibold leading-tight text-foreground">{displayName}</p>
+              <p className="text-[11px] text-muted-foreground">{displaySub}</p>
             </div>
             <div className="flex size-8 sm:size-9 items-center justify-center rounded-full bg-primary/10 font-mono text-xs font-semibold text-primary ring-1 ring-primary/20">
-              RO
+              {initials}
             </div>
+            <button
+              onClick={handleSignOut}
+              title="Sign out"
+              aria-label="Sign out"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-destructive transition-colors"
+            >
+              <LogOut className="size-3.5" />
+              <span>Sign out</span>
+            </button>
           </div>
         </header>
         <main className="flex-1 p-3.5 sm:p-6 lg:p-10 w-full max-w-[1600px] mx-auto">
