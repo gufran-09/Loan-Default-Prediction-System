@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BarChart3, Bell, LayoutDashboard, ShieldCheck, Users, Menu, X, LogOut, UserCheck } from 'lucide-react'
+import { Activity, BarChart3, Bell, LayoutDashboard, ShieldCheck, Users, Menu, X, LogOut, UserCheck } from 'lucide-react'
 
 const nav = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
   { href: '/borrowers', label: 'Borrowers', icon: Users },
+  { href: '/monitoring', label: 'Monitoring', icon: Activity },
   { href: '/alerts', label: 'Alerts', icon: Bell },
   { href: '/analytics', label: 'Analytics', icon: BarChart3 },
 ]
