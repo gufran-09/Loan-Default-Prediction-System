@@ -92,7 +92,6 @@ export default function SignInPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="h-11 rounded-lg border border-input bg-background px-3 outline-none ring-offset-background focus:ring-2 focus:ring-ring"
-                  placeholder="riskofficer@loansentry.in"
                 />
               </label>
               <label className="flex flex-col gap-2 text-sm font-medium">
@@ -103,7 +102,6 @@ export default function SignInPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="h-11 rounded-lg border border-input bg-background px-3 outline-none ring-offset-background focus:ring-2 focus:ring-ring"
-                  placeholder="••••••••"
                 />
               </label>
               {error && (
