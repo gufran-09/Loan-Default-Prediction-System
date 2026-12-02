@@ -166,21 +166,19 @@ export default function Analytics() {
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 sm:gap-2 rounded-lg border bg-card p-1 text-xs font-medium shadow-sm">
               <button
                 onClick={() => setIsStressTest(false)}
-                className={`rounded-md px-3 py-1.5 transition-colors ${
-                  !isStressTest
-                    ? "bg-primary text-primary-foreground font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`rounded-md px-3 py-1.5 transition-colors ${!isStressTest
+                  ? "bg-primary text-primary-foreground font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 Baseline Conditions
               </button>
               <button
                 onClick={() => setIsStressTest(true)}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors ${
-                  isStressTest
-                    ? "bg-destructive text-destructive-foreground font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors ${isStressTest
+                  ? "bg-destructive text-destructive-foreground font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 <Zap className="size-3.5" />
                 Stagflation Shock (+200 bps)
@@ -386,72 +384,7 @@ export default function Analytics() {
           </div>
         </div>
 
-        {/* ML Model Drift & Reliability Governance Section */}
-        <section className="rounded-xl border bg-card p-4 sm:p-6 shadow-sm">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-            <div>
-              <div className="flex items-center gap-2">
-                <GitCompare className="size-5 text-primary" />
-                <h2 className="text-lg font-semibold text-foreground">
-                  ML Model Governance & Data Drift Audit (SR 11-7)
-                </h2>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Evaluates XGBoost model reliability under synthetic macroeconomic and demographic population shifts.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-              <TrendingDown className="size-3.5" />
-              Drift Detected: Retraining Recommended
-            </span>
-          </div>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-lg border bg-muted/30 p-4">
-              <p className="text-xs text-muted-foreground">Simulation Type</p>
-              <p className="mt-1 text-sm font-semibold text-foreground">
-                {drift?.simulation_type || "Demographic Drift (Age Split)"}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                In: {drift?.in_distribution_group || "Age < 40"} vs Out: {drift?.out_of_distribution_group || "Age >= 40"}
-              </p>
-            </div>
-
-            <div className="rounded-lg border bg-muted/30 p-4">
-              <p className="text-xs text-muted-foreground">In-Distribution AUC-ROC</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                {drift?.in_distribution_auc ?? "0.7448"}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Baseline test performance
-              </p>
-            </div>
-
-            <div className="rounded-lg border bg-muted/30 p-4">
-              <p className="text-xs text-muted-foreground">Out-of-Distribution AUC-ROC</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-amber-600 dark:text-amber-400">
-                {drift?.out_of_distribution_auc ?? "0.7099"}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Performance under population drift
-              </p>
-            </div>
-
-            <div className="rounded-lg border bg-muted/30 p-4">
-              <p className="text-xs text-muted-foreground">Model Degradation Gap</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-destructive">
-                -{((drift?.auc_degradation ?? 0.0349) * 100).toFixed(2)}%
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Triggers automated SageMaker retraining
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-4 rounded-lg bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">
-            <strong className="text-foreground">SR 11-7 Governance Compliance:</strong> Credit risk scoring models experience performance degradation when applicant age distribution shifts toward older cohorts. Loan Sentry monitors this gap in real-time to prevent biased approvals or systematic under-pricing of credit risk.
-          </div>
-        </section>
       </div>
     </Shell>
   );
