@@ -478,30 +478,6 @@ export default function BorrowerDetail({
 
           {data && (
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1">
-                <button
-                  onClick={() => handleOpenDecisionModal("APPROVED")}
-                  className="inline-flex items-center gap-1 rounded-md bg-emerald-600/90 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
-                >
-                  <Check className="size-3.5" />
-                  Approve
-                </button>
-                <button
-                  onClick={() => handleOpenDecisionModal("DECLINED")}
-                  className="inline-flex items-center gap-1 rounded-md bg-destructive/90 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-destructive"
-                >
-                  <X className="size-3.5" />
-                  Decline
-                </button>
-                <button
-                  onClick={() => handleOpenDecisionModal("REFERRED_TO_COMMITTEE")}
-                  className="inline-flex items-center gap-1 rounded-md bg-amber-600/90 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-amber-600"
-                >
-                  <AlertTriangle className="size-3.5" />
-                  Refer
-                </button>
-              </div>
-
               <button
                 onClick={handleRunSTP}
                 disabled={stpLoading}
