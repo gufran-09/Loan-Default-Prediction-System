@@ -92,7 +92,7 @@ export default function SignInPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="h-11 rounded-lg border border-input bg-background px-3 outline-none ring-offset-background focus:ring-2 focus:ring-ring"
-                  placeholder="you@company.com"
+                  placeholder="riskofficer@loansentry.in"
                 />
               </label>
               <label className="flex flex-col gap-2 text-sm font-medium">
@@ -119,14 +119,8 @@ export default function SignInPage() {
                 <ArrowRight className="size-4" />
               </button>
             </form>
-            <p className="mt-6 text-center text-sm text-muted-foreground">
-              Don&apos;t have an account?{" "}
-              <Link href="/signup" className="font-medium text-foreground underline underline-offset-4 hover:text-primary">
-                Sign up
-              </Link>
-            </p>
-            <p className="mt-4 text-center text-xs text-muted-foreground">
-              Access is provisioned for authorized risk officers.
+            <p className="mt-6 text-center text-xs text-muted-foreground">
+              Restricted institutional console · Authorized WISC Risk Officer access only.
             </p>
           </div>
         </section>

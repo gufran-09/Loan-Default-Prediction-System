@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { verifySessionJwt } from '@/lib/auth/jwt'
 
-const PUBLIC_AUTH_ROUTES = ['/signin', '/signup', '/login']
+const AUTHORIZED_EMAIL = (
+  process.env.AUTHORIZED_OFFICER_EMAIL || 'riskofficer@loansentry.in'
+)
+  .trim()
+  .toLowerCase()
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -11,6 +15,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next()
   }
 
+  // Disable public signup / legacy login routes
+  if (pathname.startsWith('/signup') || pathname.startsWith('/login')) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/signin'
+    return NextResponse.redirect(url)
+  }
+
   // Verify signed HS256 JWT from HttpOnly cookie or Bearer header
   const authHeader = request.headers.get('authorization') || ''
   const bearer = authHeader.toLowerCase().startsWith('bearer ')
@@ -18,12 +29,12 @@ export async function proxy(request: NextRequest) {
     : ''
   const jwtCookie = request.cookies.get('aegis_jwt')?.value || bearer
   const sessionPayload = jwtCookie ? await verifySessionJwt(jwtCookie) : null
-  const isAuthenticated = Boolean(sessionPayload)
+  const isAuthenticated = Boolean(
+    sessionPayload && sessionPayload.email.trim().toLowerCase() === AUTHORIZED_EMAIL
+  )
 
-  const isAuthPage = PUBLIC_AUTH_ROUTES.some((route) => pathname.startsWith(route))
-
-  // Redirect already authenticated users away from /signin or /signup
-  if (isAuthPage) {
+  // Redirect already authenticated officer away from /signin
+  if (pathname.startsWith('/signin')) {
     if (isAuthenticated) {
       const url = request.nextUrl.clone()
       url.pathname = '/'
@@ -36,7 +47,7 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith('/api/')) {
     if (!isAuthenticated) {
       return NextResponse.json(
-        { error: { code: 'UNAUTHORIZED', message: 'Valid JWT authentication required' } },
+        { error: { code: 'UNAUTHORIZED', message: 'Valid Risk Officer JWT authentication required' } },
         { status: 401 }
       )
     }

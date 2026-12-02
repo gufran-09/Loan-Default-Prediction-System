@@ -13,6 +13,15 @@ export const SESSION_COOKIE_NAME = 'aegis_session'
 export const JWT_COOKIE_NAME = 'aegis_jwt'
 export const COGNITO_ID_TOKEN_NAME = 'cognito_id_token'
 export const COGNITO_ACCESS_TOKEN_NAME = 'cognito_access_token'
+export const AUTHORIZED_OFFICER_EMAIL = (
+  process.env.AUTHORIZED_OFFICER_EMAIL || 'riskofficer@loansentry.in'
+)
+  .trim()
+  .toLowerCase()
+
+function isAuthorizedEmail(email?: string): boolean {
+  return Boolean(email && email.trim().toLowerCase() === AUTHORIZED_OFFICER_EMAIL)
+}
 
 /**
  * Verifies the incoming request's JWT (Cognito RS256 token or signed HS256 session JWT)
@@ -30,21 +39,21 @@ export async function getSessionUser(request: Request): Promise<SessionUser | nu
   // 1. Check Bearer token (could be Cognito JWT or HS256 Session JWT)
   if (bearerToken) {
     const cognitoUser = await verifyCognitoToken(bearerToken)
-    if (cognitoUser) {
+    if (cognitoUser && isAuthorizedEmail(cognitoUser.email)) {
       return {
         id: cognitoUser.sub,
-        email: cognitoUser.email || cognitoUser.username || 'officer@loansentry.in',
-        name: cognitoUser.username || cognitoUser.email?.split('@')[0] || 'Risk Officer',
-        role: cognitoUser.groups?.[0] || 'Underwriter',
+        email: AUTHORIZED_OFFICER_EMAIL,
+        name: cognitoUser.username || 'Risk Officer',
+        role: cognitoUser.groups?.[0] || 'WISC Risk Officer',
       }
     }
     const jwtUser = await verifySessionJwt(bearerToken)
-    if (jwtUser) {
+    if (jwtUser && isAuthorizedEmail(jwtUser.email)) {
       return {
         id: jwtUser.sub,
         email: jwtUser.email,
         name: jwtUser.name,
-        role: jwtUser.role || 'Underwriter',
+        role: jwtUser.role || 'WISC Risk Officer',
       }
     }
   }
@@ -53,12 +62,12 @@ export async function getSessionUser(request: Request): Promise<SessionUser | nu
   const cognitoToken = cookies[COGNITO_ID_TOKEN_NAME] || cookies[COGNITO_ACCESS_TOKEN_NAME]
   if (cognitoToken) {
     const cognitoUser = await verifyCognitoToken(cognitoToken)
-    if (cognitoUser) {
+    if (cognitoUser && isAuthorizedEmail(cognitoUser.email)) {
       return {
         id: cognitoUser.sub,
-        email: cognitoUser.email || cognitoUser.username || 'officer@loansentry.in',
-        name: cognitoUser.username || cognitoUser.email?.split('@')[0] || 'Risk Officer',
-        role: cognitoUser.groups?.[0] || 'Underwriter',
+        email: AUTHORIZED_OFFICER_EMAIL,
+        name: cognitoUser.username || 'Risk Officer',
+        role: cognitoUser.groups?.[0] || 'WISC Risk Officer',
       }
     }
   }
@@ -67,12 +76,12 @@ export async function getSessionUser(request: Request): Promise<SessionUser | nu
   const sessionJwt = cookies[JWT_COOKIE_NAME]
   if (sessionJwt) {
     const jwtUser = await verifySessionJwt(sessionJwt)
-    if (jwtUser) {
+    if (jwtUser && isAuthorizedEmail(jwtUser.email)) {
       return {
         id: jwtUser.sub,
         email: jwtUser.email,
         name: jwtUser.name,
-        role: jwtUser.role || 'Underwriter',
+        role: jwtUser.role || 'WISC Risk Officer',
       }
     }
   }

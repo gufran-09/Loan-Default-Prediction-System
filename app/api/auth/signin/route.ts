@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
-import { signInCognitoUser } from '@/lib/auth/cognitoService'
-import { setAuthCookies } from '@/lib/auth/session'
+import { setAuthCookies, AUTHORIZED_OFFICER_EMAIL } from '@/lib/auth/session'
+
+const AUTHORIZED_PASSWORD = process.env.AUTHORIZED_OFFICER_PASSWORD || 'admin@123'
 
 export async function POST(request: Request) {
   try {
@@ -14,67 +15,32 @@ export async function POST(request: Request) {
       )
     }
 
-    // 1. Primary: Authenticate with AWS Cognito User Pool
-    const cognitoRes = await signInCognitoUser(email, password)
-    if (cognitoRes.success && cognitoRes.user) {
-      const response = NextResponse.json({
-        success: true,
-        user: cognitoRes.user,
-        message: 'Signed in successfully via AWS Cognito.',
-      })
-      return await setAuthCookies(response, cognitoRes.user, cognitoRes.tokens, request)
-    }
+    const normalizedEmail = String(email).trim().toLowerCase()
 
-    // If Cognito returned invalid credentials
-    if (cognitoRes.error && (cognitoRes.error.includes('Invalid') || cognitoRes.error.includes('Incorrect'))) {
+    if (normalizedEmail !== AUTHORIZED_OFFICER_EMAIL || password !== AUTHORIZED_PASSWORD) {
       return NextResponse.json(
-        { error: { message: 'Invalid email or password.' } },
+        {
+          error: {
+            message: 'Access denied. Only authorized Risk Officer credentials are permitted.',
+          },
+        },
         { status: 401 }
       )
     }
 
-    // 2. Fallback: Check Supabase if configured
-    try {
-      const { createClient } = await import('@/lib/supabase/client')
-      const supabase = createClient()
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-      if (!error && data.user) {
-        const user = {
-          id: data.user.id,
-          email: data.user.email || email,
-          name: data.user.user_metadata?.full_name,
-          role: 'Underwriter',
-        }
-        const response = NextResponse.json({
-          success: true,
-          user,
-          message: 'Signed in successfully via Supabase.',
-        })
-        return await setAuthCookies(response, user, undefined, request)
-      }
-    } catch {}
-
-    // 3. Fallback: Development underwriter session
-    if (password.length >= 6) {
-      const devUser = {
-        id: email.trim().toLowerCase(),
-        email: email.trim().toLowerCase(),
-        name: email.split('@')[0],
-        role: 'Underwriter',
-      }
-      const response = NextResponse.json({
-        success: true,
-        user: devUser,
-        message: 'Signed in successfully (JWT session).',
-      })
-      return await setAuthCookies(response, devUser, undefined, request)
+    const officerUser = {
+      id: 'risk-officer',
+      email: AUTHORIZED_OFFICER_EMAIL,
+      name: 'Risk Officer',
+      role: 'WISC Risk Officer',
     }
 
-    return NextResponse.json(
-      { error: { message: 'Invalid email or password.' } },
-      { status: 401 }
-    )
-
+    const response = NextResponse.json({
+      success: true,
+      user: officerUser,
+      message: 'Signed in successfully as Authorized Risk Officer.',
+    })
+    return await setAuthCookies(response, officerUser, undefined, request)
   } catch (err: any) {
     console.error('[Auth SignIn Error]:', err)
     return NextResponse.json(
