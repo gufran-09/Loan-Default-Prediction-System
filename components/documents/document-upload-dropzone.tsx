@@ -56,15 +56,19 @@ export function DocumentUploadDropzone({
         throw new Error(json.error?.message || "Failed to process document");
       }
 
+      if (!json.data?.monthlyIncome || Number(json.data.monthlyIncome) <= 0) {
+        throw new Error("Could not extract a valid monthly income amount from this document. Please upload a clear payslip showing Monthly Pay / Gross Salary.");
+      }
+
       setResult(json.data);
       if (json.data?.monthlyIncome && onIncomeExtracted) {
         onIncomeExtracted(json.data.monthlyIncome, json.data.employerName);
       }
       if (json.data && onParsed) {
         onParsed({
-          monthlyIncome: json.data.monthlyIncome || 0,
-          confidence: json.data.confidence || 0.9,
-          rawText: json.data.rawText || '',
+          monthlyIncome: Number(json.data.monthlyIncome),
+          confidence: json.data.confidenceScore || json.data.confidence || 0.94,
+          rawText: (json.data.rawTextSnippets || []).join(' · '),
           documentName: file.name,
         });
       }

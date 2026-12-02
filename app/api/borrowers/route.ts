@@ -264,6 +264,36 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json()
+
+    // Mandatory Payslip OCR Income Reconciliation Gate
+    const declaredIncome = Number(body.monthly_income || 0)
+    const verifiedIncome = body.verified_income != null ? Number(body.verified_income) : null
+
+    if (!verifiedIncome || verifiedIncome <= 0) {
+      return NextResponse.json(
+        {
+          error: {
+            code: 'PAYSLIP_REQUIRED',
+            message: 'Mandatory payslip verification is required before creating a borrower record.',
+          },
+        },
+        { status: 422 }
+      )
+    }
+
+    const tolerance = Math.max(250, verifiedIncome * 0.10)
+    if (Math.abs(declaredIncome - verifiedIncome) > tolerance) {
+      return NextResponse.json(
+        {
+          error: {
+            code: 'INCOME_VERIFICATION_FAILED',
+            message: `Application discarded: Declared monthly income ($${declaredIncome.toLocaleString()}) does not match verified payslip income ($${verifiedIncome.toLocaleString()}).`,
+          },
+        },
+        { status: 422 }
+      )
+    }
+
     const external_id = body.external_id || `LN-${Math.floor(100000 + Math.random() * 900000)}`
 
     const monthsEmployed = Number(body.months_employed ?? body.months_at_current_job ?? 24)
@@ -284,6 +314,7 @@ export async function POST(request: Request) {
       geography: body.geography || 'North America',
       tenure_months: Number(body.tenure_months || 36),
       monthly_income: Number(body.monthly_income || 5000),
+      verified_income: verifiedIncome,
       employment_status: body.employment_status || 'Employed',
       age: body.age ? Number(body.age) : null,
       date_of_birth: body.date_of_birth || null,

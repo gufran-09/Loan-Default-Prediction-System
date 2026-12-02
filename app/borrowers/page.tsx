@@ -17,7 +17,7 @@ import {
   Download,
   UploadCloud,
   FileSpreadsheet,
-  Loader2,
+  Loader2, 
   Sparkles,
   FileCheck2,
 } from 'lucide-react'
@@ -103,6 +103,15 @@ export default function Borrowers() {
   const [batchResult, setBatchResult] = useState<any | null>(null)
   const [batchFile, setBatchFile] = useState<File | null>(null)
   const [ocrIncomeVerified, setOcrIncomeVerified] = useState(false)
+  const [verifiedPayslipIncome, setVerifiedPayslipIncome] = useState<number | null>(null)
+  const [payslipDocName, setPayslipDocName] = useState<string | null>(null)
+  const [payslipError, setPayslipError] = useState<string | null>(null)
+  const [incomeRejection, setIncomeRejection] = useState<{
+    declared: number
+    verified: number
+    discrepancyPct: number
+    reason: string
+  } | null>(null)
 
   const handleExportCsv = async () => {
     if (exportingCsv) return
@@ -218,6 +227,11 @@ export default function Borrowers() {
   const openScorer = () => {
     setCalculatedScore(null)
     setSavedBorrowerId(null)
+    setOcrIncomeVerified(false)
+    setVerifiedPayslipIncome(null)
+    setPayslipDocName(null)
+    setPayslipError(null)
+    setIncomeRejection(null)
     setSessionStartTime(new Date().toISOString())
     setRevisionCount(0)
     setShowScorer(true)
@@ -277,6 +291,32 @@ export default function Borrowers() {
   // Live Underwriting Score Calculation & Telemetry
   const runAssessment = async (e: React.FormEvent) => {
     e.preventDefault()
+    setPayslipError(null)
+    setIncomeRejection(null)
+
+    if (!verifiedPayslipIncome || verifiedPayslipIncome <= 0) {
+      setCalculatedScore(null)
+      setPayslipError('Payslip verification is mandatory. Please upload a valid payslip or W-2 document before assessing this applicant.')
+      return
+    }
+
+    const tolerance = Math.max(250, verifiedPayslipIncome * 0.10)
+    const discrepancy = Math.abs(monthlyIncome - verifiedPayslipIncome)
+    if (discrepancy > tolerance) {
+      const discrepancyPct = Math.round((discrepancy / verifiedPayslipIncome) * 100)
+      setCalculatedScore(null)
+      setIncomeRejection({
+        declared: monthlyIncome,
+        verified: verifiedPayslipIncome,
+        discrepancyPct,
+        reason:
+          monthlyIncome > verifiedPayslipIncome
+            ? `Applicant declared $${monthlyIncome.toLocaleString()}/mo, which exceeds Textract-verified payslip income ($${verifiedPayslipIncome.toLocaleString()}/mo) by ${discrepancyPct}%. Application automatically discarded due to income misrepresentation.`
+            : `Applicant declared $${monthlyIncome.toLocaleString()}/mo, which mismatches Textract-verified payslip income ($${verifiedPayslipIncome.toLocaleString()}/mo) by ${discrepancyPct}%. Application automatically discarded pending authentic documentation.`,
+      })
+      return
+    }
+
     const monthlyPayment = (loanAmount / tenure) * (1 + (interestRate / 100))
     const dti = (monthlyPayment + existingDebt / 12) / Math.max(monthlyIncome, 500)
 
@@ -387,6 +427,7 @@ export default function Borrowers() {
         geography: 'North America',
         tenure_months: tenure,
         monthly_income: monthlyIncome,
+        verified_income: verifiedPayslipIncome,
         employment_status: employment,
         marital_status: maritalStatus,
         collateral_type: collateralType,
@@ -732,24 +773,48 @@ export default function Borrowers() {
                     </div>
                   </div>
 
-                  {/* Optional Payslip OCR Auto-Extraction */}
-                  <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3 space-y-2">
+                  {/* Mandatory Payslip OCR Extraction & Income Reconciliation */}
+                  <div className="mt-3 rounded-lg border border-primary/25 bg-muted/20 p-3 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <FileCheck2 className="size-4 text-emerald-400" />
                         <span className="text-xs font-semibold text-foreground">
-                          Payslip OCR Income Extraction (Amazon Textract)
+                          Payslip OCR Income Verification (Amazon Textract)
                         </span>
                       </div>
-                      <span className="text-[10px] text-muted-foreground">Optional</span>
+                      <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                        Required · Mandatory
+                      </span>
                     </div>
                     <DocumentUploadDropzone
-                      onParsed={(parsed: { monthlyIncome: number }) => {
-                        setMonthlyIncome(parsed.monthlyIncome)
+                      onParsed={(parsed: { monthlyIncome: number; documentName: string }) => {
+                        setVerifiedPayslipIncome(parsed.monthlyIncome)
+                        setPayslipDocName(parsed.documentName)
                         setOcrIncomeVerified(true)
+                        setPayslipError(null)
+                        setIncomeRejection(null)
                         recordRevision()
                       }}
                     />
+                    {verifiedPayslipIncome != null && (
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 rounded-md border bg-background/60 px-3 py-2 text-[11px]">
+                        <span className="text-muted-foreground">
+                          Declared: <strong className="font-mono text-foreground">${monthlyIncome.toLocaleString()}</strong> vs. Payslip ({payslipDocName}):{' '}
+                          <strong className="font-mono text-foreground">${verifiedPayslipIncome.toLocaleString()}</strong>
+                        </span>
+                        {Math.abs(monthlyIncome - verifiedPayslipIncome) <= Math.max(250, verifiedPayslipIncome * 0.10) ? (
+                          <span className="font-semibold text-emerald-500">✓ Matched (Within 10% Tolerance)</span>
+                        ) : (
+                          <span className="font-semibold text-destructive">✕ Mismatch Detected — Will Discard</span>
+                        )}
+                      </div>
+                    )}
+                    {payslipError && (
+                      <div className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                        <AlertTriangle className="size-4 shrink-0" />
+                        <span>{payslipError}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -989,6 +1054,32 @@ export default function Borrowers() {
                   Run Live ML Risk Assessment (AWS Serverless)
                 </button>
               </form>
+
+              {incomeRejection && (
+                <div className="mt-6 rounded-xl border border-destructive/40 bg-destructive/10 p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-destructive font-semibold text-sm">
+                    <AlertTriangle className="size-5 shrink-0" />
+                    <span>APPLICATION DISCARDED — INCOME VERIFICATION FAILED</span>
+                  </div>
+                  <p className="text-xs text-foreground leading-relaxed">
+                    {incomeRejection.reason}
+                  </p>
+                  <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] font-mono">
+                    <div className="rounded bg-background/60 p-2">
+                      <span className="text-muted-foreground block">Declared</span>
+                      <strong className="text-foreground">${incomeRejection.declared.toLocaleString()}/mo</strong>
+                    </div>
+                    <div className="rounded bg-background/60 p-2">
+                      <span className="text-muted-foreground block">Payslip OCR</span>
+                      <strong className="text-emerald-500">${incomeRejection.verified.toLocaleString()}/mo</strong>
+                    </div>
+                    <div className="rounded bg-background/60 p-2">
+                      <span className="text-muted-foreground block">Variance</span>
+                      <strong className="text-destructive">{incomeRejection.discrepancyPct}%</strong>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {calculatedScore && (
                 <div className="mt-6 rounded-lg border border-border bg-muted/30 p-4">
