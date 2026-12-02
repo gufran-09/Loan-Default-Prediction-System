@@ -35,10 +35,15 @@ export async function parseBorrowerIncomeDocument(documentBytes: Uint8Array): Pr
       .filter((b) => b.BlockType === 'LINE' && b.Text)
       .map((b) => b.Text as string)
 
-    // Regex pattern matching for common income fields
+    // Regex pattern matching for common income fields (skipping date/period/ID lines)
     let foundIncome: number | undefined
     for (const line of lines) {
-      const match = line.match(/(?:gross|net|monthly|pay|salary)[^\d]*\$?\s*([\d,]+(?:\.\d{2})?)/i)
+      if (/\b(?:pay\s*period|pay\s*date|payroll\s*id|period)\b/i.test(line)) {
+        continue
+      }
+      const match = line.match(
+        /(?:monthly\s+gross\s+salary|gross\s+salary|net\s+monthly\s+pay|monthly\s+income|monthly\s+pay|gross\s+pay|net\s+pay|salary|wages)\s*[:\-]?\s*\$?\s*([\d,]+(?:\.\d{2})?)/i
+      )
       if (match && match[1]) {
         const val = parseFloat(match[1].replace(/,/g, ''))
         if (val > 500 && val < 500000) {
