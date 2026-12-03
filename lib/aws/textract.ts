@@ -28,8 +28,10 @@ export interface ExtractedIncomeData {
   rawTextSnippets: string[]
 }
 
-const INCOME_LABEL_RE =
-  /(?:net\s+wages\s+paid|monthly\s+gross\s+salary|gross\s+salary|net\s+monthly\s+pay|monthly\s+income|monthly\s+pay|gross\s+pay|net\s+pay|net\s+take[\-\s]?home(?:\s+deposit)?|earned\s+wages|salary|wages)/i
+const PRIMARY_INCOME_LABEL_RE =
+  /(?:net\s+wages\s+paid|net\s+monthly\s+pay|net\s+pay|net\s+take[\-\s]?home(?:\s+deposit)?|monthly\s+gross\s+salary|monthly\s+income|monthly\s+pay|gross\s+salary|gross\s+pay)/i
+
+const FALLBACK_INCOME_LABEL_RE = /(?:earned\s+wages|salary|wages)/i
 
 const AMOUNT_RE = /(?:₹|Rs\.?|INR|\$)?\s*([\d,]+(?:\.\d{1,2})?)/g
 
@@ -49,15 +51,14 @@ function parseAmountCandidates(text: string): number[] {
   return results
 }
 
-function findIncomeInSection(secLines: string[]): number | undefined {
-  // Priority 1: Explicit Net Wages Paid / Monthly Gross Salary / Net Pay (same line or next 8 lines)
+function matchLabelInLines(secLines: string[], labelRe: RegExp): number | undefined {
   for (let i = 0; i < secLines.length; i++) {
     const line = secLines[i]
     if (/\b(?:pay\s*period|pay\s*date|payroll\s*id|date\s*of\s*joining|pf\s*a\/c|esiacno|uan|deductions|total\s*ded)\b/i.test(line)) {
       continue
     }
-    if (INCOME_LABEL_RE.test(line)) {
-      const afterLabel = line.replace(INCOME_LABEL_RE, '')
+    if (labelRe.test(line)) {
+      const afterLabel = line.replace(labelRe, '')
       const sameLine = parseAmountCandidates(afterLabel)
       if (sameLine.length > 0) {
         return sameLine[sameLine.length - 1]
@@ -73,6 +74,13 @@ function findIncomeInSection(secLines: string[]): number | undefined {
       }
     }
   }
+  return undefined
+}
+
+function findIncomeInSection(secLines: string[]): number | undefined {
+  // Priority 1: Explicit Net Wages Paid / Net Pay / Monthly Gross Salary
+  const primary = matchLabelInLines(secLines, PRIMARY_INCOME_LABEL_RE)
+  if (primary !== undefined) return primary
 
   // Priority 2: Standalone currency line like "₹ 13510.00" or "Rs. 15,000.00"
   for (const line of secLines) {
@@ -82,7 +90,11 @@ function findIncomeInSection(secLines: string[]): number | undefined {
     }
   }
 
-  // Priority 3: BASIC salary line (e.g., "BASIC 15000.00")
+  // Priority 3: Generic fallback (Earned Wages / Salary / Wages)
+  const fallback = matchLabelInLines(secLines, FALLBACK_INCOME_LABEL_RE)
+  if (fallback !== undefined) return fallback
+
+  // Priority 4: BASIC salary line (e.g., "BASIC 15000.00")
   for (let i = 0; i < secLines.length; i++) {
     if (/\bBASIC\b/i.test(secLines[i])) {
       const cands = parseAmountCandidates(secLines[i])
