@@ -308,7 +308,7 @@ export async function POST(request: Request) {
         {
           error: {
             code: 'INCOME_VERIFICATION_FAILED',
-            message: `Application discarded: Declared monthly income ($${declaredIncome.toLocaleString()}) does not match 6-month verified payslip average ($${verifiedIncome.toLocaleString()}).`,
+            message: `Application discarded: Declared monthly income (₹${declaredIncome.toLocaleString()}) does not match 6-month verified payslip average (₹${verifiedIncome.toLocaleString()}).`,
           },
         },
         { status: 422 }
@@ -479,7 +479,7 @@ export async function POST(request: Request) {
             reasons: [
               {
                 rank: 1,
-                reason: `New ${String(initialBucket).toUpperCase()} risk application saved (PD ${(initialScore * 100).toFixed(1)}%) — 6-month verified income $${verifiedIncome.toLocaleString()}/mo.`,
+                reason: `New ${String(initialBucket).toUpperCase()} risk application saved (PD ${(initialScore * 100).toFixed(1)}%) — 6-month verified income ₹${verifiedIncome.toLocaleString()}/mo.`,
               },
             ],
           })

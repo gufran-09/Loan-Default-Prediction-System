@@ -38,7 +38,10 @@ function parseAmountCandidates(text: string): number[] {
   let m: RegExpExecArray | null
   const re = new RegExp(AMOUNT_RE.source, 'g')
   while ((m = re.exec(text)) !== null) {
-    const val = parseFloat(m[1].replace(/,/g, ''))
+    const raw = m[1].replace(/,/g, '')
+    // Skip 4-digit years like 2018 or 2026 unless formatted with decimals or commas
+    if (/^(?:19|20)\d{2}$/.test(raw) && !m[1].includes(',')) continue
+    const val = parseFloat(raw)
     if (Number.isFinite(val) && val > 500 && val < 5000000) {
       results.push(Math.round(val))
     }
@@ -46,67 +49,107 @@ function parseAmountCandidates(text: string): number[] {
   return results
 }
 
+function findIncomeInSection(secLines: string[]): number | undefined {
+  // Priority 1: Explicit Net Wages Paid / Monthly Gross Salary / Net Pay (same line or next 8 lines)
+  for (let i = 0; i < secLines.length; i++) {
+    const line = secLines[i]
+    if (/\b(?:pay\s*period|pay\s*date|payroll\s*id|date\s*of\s*joining|pf\s*a\/c|esiacno|uan|deductions|total\s*ded)\b/i.test(line)) {
+      continue
+    }
+    if (INCOME_LABEL_RE.test(line)) {
+      const afterLabel = line.replace(INCOME_LABEL_RE, '')
+      const sameLine = parseAmountCandidates(afterLabel)
+      if (sameLine.length > 0) {
+        return sameLine[sameLine.length - 1]
+      }
+      // Check next up to 8 lines (handles table layouts where ₹ 13510.00 is below NET WAGES PAID)
+      for (let j = 1; j <= 8 && i + j < secLines.length; j++) {
+        const nextLine = secLines[i + j]
+        if (/\b(?:total\s*ded|epf|esi|tds|advance|loan\s*rec)\b/i.test(nextLine)) continue
+        const nextCandidates = parseAmountCandidates(nextLine)
+        if (nextCandidates.length > 0) {
+          return nextCandidates[0]
+        }
+      }
+    }
+  }
+
+  // Priority 2: Standalone currency line like "₹ 13510.00" or "Rs. 15,000.00"
+  for (const line of secLines) {
+    if (/(?:₹|Rs\.?|INR)\s*[\d,]+(?:\.\d{1,2})?/i.test(line)) {
+      const cands = parseAmountCandidates(line)
+      if (cands.length > 0) return cands[0]
+    }
+  }
+
+  // Priority 3: BASIC salary line (e.g., "BASIC 15000.00")
+  for (let i = 0; i < secLines.length; i++) {
+    if (/\bBASIC\b/i.test(secLines[i])) {
+      const cands = parseAmountCandidates(secLines[i])
+      if (cands.length > 0) return cands[0]
+      if (i + 1 < secLines.length) {
+        const nextCands = parseAmountCandidates(secLines[i + 1])
+        if (nextCands.length > 0) return nextCands[0]
+      }
+    }
+  }
+
+  return undefined
+}
+
 function extractMonthlyPayslipsFromLines(lines: string[]): ExtractedPayslipEntry[] {
   // Split into sections if multiple payslips appear in one PDF (e.g. "PAY SLIP FOR THE MONTH OF : NOVEMBER 2018")
   const sections: { label: string; lines: string[] }[] = []
   let current: { label: string; lines: string[] } | null = null
 
-  for (const line of lines) {
-    const headerMatch = line.match(/pay\s*slip\s*for\s*(?:the\s*)?month\s*of\s*[:\-]?\s*(.+)/i)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const headerMatch = line.match(/pay\s*slip\s*for\s*(?:the\s*)?month\s*of\s*[:\-]?\s*(.*)/i)
     if (headerMatch) {
       if (current) sections.push(current)
-      current = { label: headerMatch[1].trim(), lines: [line] }
+      let label = (headerMatch[1] || '').trim()
+      if (!label && i + 1 < lines.length) {
+        label = lines[i + 1].trim()
+      }
+      current = { label: label || `Month ${sections.length + 1}`, lines: [line] }
     } else if (current) {
       current.lines.push(line)
     }
   }
   if (current) sections.push(current)
 
+  // Also check if multiple "NET WAGES PAID" / "NET PAY" occurrences appear even without repeated headers
+  if (sections.length <= 1) {
+    const netIndices: number[] = []
+    for (let i = 0; i < lines.length; i++) {
+      if (/\b(?:net\s+wages\s+paid|net\s+monthly\s+pay|monthly\s+gross\s+salary)\b/i.test(lines[i])) {
+        netIndices.push(i)
+      }
+    }
+    if (netIndices.length > 1) {
+      const multiEntries: ExtractedPayslipEntry[] = []
+      for (let k = 0; k < netIndices.length; k++) {
+        const idx = netIndices[k]
+        const slice = lines.slice(idx, Math.min(lines.length, idx + 9))
+        const amt = findIncomeInSection(slice)
+        if (amt !== undefined) {
+          multiEntries.push({
+            label: `Month ${k + 1}`,
+            monthlyIncome: amt,
+            confidenceScore: 0.94,
+          })
+        }
+      }
+      if (multiEntries.length > 1) return multiEntries
+    }
+  }
+
   const targetSections = sections.length > 0 ? sections : [{ label: 'Payslip', lines }]
   const extracted: ExtractedPayslipEntry[] = []
 
   for (let sIdx = 0; sIdx < targetSections.length; sIdx++) {
     const sec = targetSections[sIdx]
-    let found: number | undefined
-
-    // Priority 1: Explicit Net Wages Paid / Monthly Gross Salary / Net Pay (same line or next 2 lines)
-    for (let i = 0; i < sec.lines.length; i++) {
-      const line = sec.lines[i]
-      if (/\b(?:pay\s*period|pay\s*date|payroll\s*id|date\s*of\s*joining|pf\s*a\/c|esiacno|uan)\b/i.test(line)) {
-        continue
-      }
-      if (INCOME_LABEL_RE.test(line)) {
-        const afterLabel = line.replace(INCOME_LABEL_RE, '')
-        const sameLine = parseAmountCandidates(afterLabel)
-        if (sameLine.length > 0) {
-          found = sameLine[sameLine.length - 1]
-          break
-        }
-        // Check next 1-2 lines (common in table cells like "NET WAGES PAID" followed by "₹ 13510.00")
-        for (let j = 1; j <= 2 && i + j < sec.lines.length; j++) {
-          const nextCandidates = parseAmountCandidates(sec.lines[i + j])
-          if (nextCandidates.length > 0) {
-            found = nextCandidates[0]
-            break
-          }
-        }
-        if (found !== undefined) break
-      }
-    }
-
-    // Priority 2: Standalone currency line like "₹ 13510.00" or "Rs. 15,000.00"
-    if (found === undefined) {
-      for (const line of sec.lines) {
-        if (/(?:₹|Rs\.?|INR)\s*[\d,]+(?:\.\d{1,2})?/i.test(line)) {
-          const cands = parseAmountCandidates(line)
-          if (cands.length > 0) {
-            found = cands[0]
-            break
-          }
-        }
-      }
-    }
-
+    const found = findIncomeInSection(sec.lines)
     if (found !== undefined) {
       extracted.push({
         label: sec.label || `Month ${sIdx + 1}`,

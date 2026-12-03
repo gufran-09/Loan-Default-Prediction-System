@@ -283,7 +283,7 @@ export function DocumentUploadDropzone({
             <span className="font-semibold text-foreground flex items-center gap-1.5">
               <CheckCircle2 className={`size-3.5 ${items.length >= requiredCount ? "text-emerald-500" : "text-amber-500"}`} />
               {items.length >= requiredCount
-                ? `All ${requiredCount} Months Verified (Avg: $${Math.round(items.reduce((s, i) => s + i.monthlyIncome, 0) / items.length).toLocaleString()}/mo)`
+                ? `All ${requiredCount} Months Verified (Avg: ₹${Math.round(items.reduce((s, i) => s + i.monthlyIncome, 0) / items.length).toLocaleString()}/mo)`
                 : `Uploaded ${items.length} of ${requiredCount} Payslips — Upload ${requiredCount - items.length} more`}
             </span>
             <button
@@ -306,7 +306,7 @@ export function DocumentUploadDropzone({
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="font-mono font-semibold text-emerald-500">
-                    ${item.monthlyIncome.toLocaleString()}
+                    ₹{item.monthlyIncome.toLocaleString()}
                   </span>
                   <button
                     type="button"
@@ -337,7 +337,7 @@ export function DocumentUploadDropzone({
 
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-mono text-base font-bold">
-              ${result.monthlyIncome ? Number(result.monthlyIncome).toLocaleString() : "Undetected"}
+              ₹{result.monthlyIncome ? Number(result.monthlyIncome).toLocaleString() : "Undetected"}
             </span>
             <span className="text-[11px] text-muted-foreground">/ month verified</span>
           </div>

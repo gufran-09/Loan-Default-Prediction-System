@@ -40,8 +40,8 @@ Be precise, professional, objective, and analytical.`
 
   const userPrompt = `Generate a credit committee narrative memorandum for the following loan applicant:
 - Borrower: ${params.borrowerName}
-- Loan Amount: $${params.loanAmount.toLocaleString()}
-- Monthly Income: $${params.monthlyIncome.toLocaleString()}
+- Loan Amount: ₹${params.loanAmount.toLocaleString()}
+- Monthly Income: ₹${params.monthlyIncome.toLocaleString()}
 - Debt-to-Income (estimated): ${dti}%
 - Model Score: ${params.score}/1000 (${params.bucket} RISK)
 - Primary Feature Attributions:
@@ -88,7 +88,7 @@ Format your response with:
 
 **Applicant:** ${params.borrowerName}  
 **Credit Risk Rating:** ${params.score}/1000 (${params.bucket} RISK)  
-**Evaluated Leverage:** $${params.loanAmount.toLocaleString()} Loan Amount vs $${(params.monthlyIncome * 12).toLocaleString()} Annual Gross Income (Debt-to-Income: ${dti}%)
+**Evaluated Leverage:** ₹${params.loanAmount.toLocaleString()} Loan Amount vs ₹${(params.monthlyIncome * 12).toLocaleString()} Annual Gross Income (Debt-to-Income: ${dti}%)
 
 #### 1. Underwriting Decision & Recommendation
 ${

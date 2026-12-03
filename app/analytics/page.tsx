@@ -122,13 +122,13 @@ export default function Analytics() {
     if (!data) return;
     const summaryRows = [
       { Metric: "Total Monitored Borrowers", Value: rawSummary.totalBorrowers },
-      { Metric: "Total Loan Volume ($)", Value: rawSummary.totalLoanVolume },
-      { Metric: "Total Outstanding Balance ($)", Value: rawSummary.totalOutstandingBalance },
-      { Metric: "Total Collateral Secured ($)", Value: rawSummary.totalCollateralSecured },
+      { Metric: "Total Loan Volume (₹)", Value: rawSummary.totalLoanVolume },
+      { Metric: "Total Outstanding Balance (₹)", Value: rawSummary.totalOutstandingBalance },
+      { Metric: "Total Collateral Secured (₹)", Value: rawSummary.totalCollateralSecured },
       { Metric: "Collateralization Rate (%)", Value: rawSummary.collateralizationRate },
       { Metric: "Average Default Probability (%)", Value: (averageScore * 100).toFixed(2) },
-      { Metric: "Actuarial Expected Loss ($)", Value: expectedLoss },
-      { Metric: "Capital Loss Avoidance ($)", Value: capitalSaved },
+      { Metric: "Actuarial Expected Loss (₹)", Value: expectedLoss },
+      { Metric: "Capital Loss Avoidance (₹)", Value: capitalSaved },
       { Metric: "Critical Risk Alerts", Value: criticalAlerts },
       { Metric: "High Risk Borrowers", Value: highRiskBorrowers },
       { Metric: "Macro Environment Mode", Value: isStressTest ? "Stagflation Shock (+200 bps)" : "Baseline Conditions" },
@@ -292,7 +292,7 @@ export default function Analytics() {
             </p>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="font-mono text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-                +${(capitalSaved / 1_000_000).toFixed(2)}M
+                +₹${(capitalSaved / 1_000_000).toFixed(2)}M
               </span>
               <span className="text-xs text-emerald-700 dark:text-emerald-400">
                 Direct Loss Avoidance

@@ -298,10 +298,10 @@ export function predictXGBoost(rawBorrower: any): XGBoostInferenceResult {
 
     if (feat === 'LoanAmount') {
       const amt = x[fMap['LoanAmount']]
-      reason = impact > 0 ? `Requested loan amount ($${amt.toLocaleString()}) increases default risk exposure` : `Loan amount ($${amt.toLocaleString()}) is well supported by credit profile`
+      reason = impact > 0 ? `Requested loan amount (₹${amt.toLocaleString()}) increases default risk exposure` : `Loan amount (₹${amt.toLocaleString()}) is well supported by credit profile`
     } else if (feat === 'Income') {
       const inc = x[fMap['Income']]
-      reason = impact < 0 ? `Annual income ($${inc.toLocaleString()}) provides strong debt service cushion` : `Income ($${inc.toLocaleString()}) offers limited buffer against debt obligations`
+      reason = impact < 0 ? `Annual income (₹${inc.toLocaleString()}) provides strong debt service cushion` : `Income (₹${inc.toLocaleString()}) offers limited buffer against debt obligations`
     } else if (feat === 'DTIRatio') {
       const dtiPct = (x[fMap['DTIRatio']] * 100).toFixed(1)
       reason = impact > 0 ? `High debt-to-income ratio (${dtiPct}%) elevates repayment strain` : `Manageable debt-to-income ratio (${dtiPct}%) supports solvency`
@@ -328,7 +328,7 @@ export function predictXGBoost(rawBorrower: any): XGBoostInferenceResult {
       reason = impact > 0 ? `Record of ${pdCnt} prior credit default(s) significantly elevates risk profile` : `Zero historical default records strengthens borrowing integrity`
     } else if (feat === 'collateral_value') {
       const cv = Math.round(x[fMap['collateral_value']] ?? 0)
-      reason = impact < 0 ? `Pledged collateral value ($${cv.toLocaleString()}) cushions loss given default (LGD)` : `Unsecured debt without collateral increases unhedged loss exposure`
+      reason = impact < 0 ? `Pledged collateral value (₹${cv.toLocaleString()}) cushions loss given default (LGD)` : `Unsecured debt without collateral increases unhedged loss exposure`
     }
 
     return {

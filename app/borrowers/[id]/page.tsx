@@ -644,12 +644,12 @@ export default function BorrowerDetail({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Loan Purpose" value={data.borrower?.loan_type} />
-                  <Field label="Principal Requested" value={`$${Number(data.borrower?.loan_amount || 0).toLocaleString()}`} />
-                  <Field label="Outstanding Balance" value={`$${Number(data.borrower?.outstanding_balance || 0).toLocaleString()}`} />
+                  <Field label="Principal Requested" value={`₹${Number(data.borrower?.loan_amount || 0).toLocaleString()}`} />
+                  <Field label="Outstanding Balance" value={`₹${Number(data.borrower?.outstanding_balance || 0).toLocaleString()}`} />
                   <Field label="Repayment Tenure" value={`${data.borrower?.tenure_months || 0} months`} />
                   <Field label="Interest Rate" value={data.borrower?.interest_rate != null ? `${data.borrower.interest_rate}%` : '—'} />
                   <Field label="Open Credit Lines" value={data.borrower?.num_credit_lines != null ? String(data.borrower.num_credit_lines) : '—'} />
-                  <Field label="Credit Card Debt" value={`$${Number(data.borrower?.existing_credit_card_debt || 0).toLocaleString()}`} />
+                  <Field label="Credit Card Debt" value={`₹${Number(data.borrower?.existing_credit_card_debt || 0).toLocaleString()}`} />
                   <Field label="Co-Signer Backed" value={data.borrower?.has_cosigner ? 'Yes (Pledged)' : 'No'} />
                 </div>
               </div>
@@ -664,10 +664,10 @@ export default function BorrowerDetail({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Collateral Pledged" value={data.borrower?.collateral_type !== 'none' ? data.borrower?.collateral_type : 'Unsecured'} />
-                  <Field label="Collateral Value" value={data.borrower?.collateral_value ? `$${Number(data.borrower.collateral_value).toLocaleString()}` : '$0'} />
-                  <Field label="Real Estate Assets" value={`$${Number(data.borrower?.real_estate_value || 0).toLocaleString()}`} />
+                  <Field label="Collateral Value" value={data.borrower?.collateral_value ? `₹${Number(data.borrower.collateral_value).toLocaleString()}` : '₹0'} />
+                  <Field label="Real Estate Assets" value={`₹${Number(data.borrower?.real_estate_value || 0).toLocaleString()}`} />
                   <Field label="Existing Mortgage" value={data.borrower?.has_mortgage ? 'Yes' : 'No'} />
-                  <Field label="Liquid Cash Reserves" value={`$${Number(data.borrower?.liquid_savings || 0).toLocaleString()}`} />
+                  <Field label="Liquid Cash Reserves" value={`₹${Number(data.borrower?.liquid_savings || 0).toLocaleString()}`} />
                   <Field
                     label="Collateral Coverage"
                     value={
@@ -704,8 +704,8 @@ export default function BorrowerDetail({
                   </h3>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Declared Income" value={`$${Number(data.borrower?.monthly_income || 0).toLocaleString()}`} />
-                  <Field label="OCR Verified Income" value={data.borrower?.verified_income ? `$${Number(data.borrower.verified_income).toLocaleString()}` : verifiedIncome ? `$${Number(verifiedIncome).toLocaleString()}` : 'Pending OCR'} />
+                  <Field label="Declared Income" value={`₹${Number(data.borrower?.monthly_income || 0).toLocaleString()}`} />
+                  <Field label="OCR Verified Income" value={data.borrower?.verified_income ? `₹${Number(data.borrower.verified_income).toLocaleString()}` : verifiedIncome ? `₹${Number(verifiedIncome).toLocaleString()}` : 'Pending OCR'} />
                   <Field label="Employment Status" value={data.borrower?.employment_status} />
                   <Field label="Months Employed" value={data.borrower?.months_employed != null ? `${data.borrower.months_employed} months` : data.borrower?.months_at_current_job != null ? `${data.borrower.months_at_current_job} months` : '—'} />
                   <Field label="Income Source" value={data.borrower?.income_source ? data.borrower.income_source.replace('_', ' ') : 'Wages'} />
@@ -768,13 +768,13 @@ export default function BorrowerDetail({
                     <div className="mt-3 space-y-2">
                       <div className="flex justify-between py-1 border-b">
                         <span className="text-muted-foreground">Declared Monthly Income:</span>
-                        <span className="font-mono font-medium">${Number(data.borrower?.monthly_income || 0).toLocaleString()}</span>
+                        <span className="font-mono font-medium">₹${Number(data.borrower?.monthly_income || 0).toLocaleString()}</span>
                       </div>
                       <div className="flex justify-between py-1 border-b">
                         <span className="text-muted-foreground">Textract Verified Income:</span>
                         <span className="font-mono font-medium text-emerald-400">
                           {(data.borrower?.verified_income || verifiedIncome)
-                            ? `$${Number(data.borrower?.verified_income || verifiedIncome).toLocaleString()}`
+                            ? `₹${Number(data.borrower?.verified_income || verifiedIncome).toLocaleString()}`
                             : "Awaiting Document"}
                         </span>
                       </div>
@@ -983,7 +983,7 @@ export default function BorrowerDetail({
                                 {(Number(ac.on_time_payment_rate) * 100).toFixed(0)}%
                               </span>
                             </td>
-                            <td className="px-4 py-3 font-mono">${Number(ac.average_monthly_amount).toFixed(2)}</td>
+                            <td className="px-4 py-3 font-mono">₹${Number(ac.average_monthly_amount).toFixed(2)}</td>
                             <td className="px-4 py-3 text-muted-foreground">{new Date(ac.last_updated).toLocaleDateString()}</td>
                           </tr>
                         ))}
@@ -1068,7 +1068,7 @@ export default function BorrowerDetail({
                   <div>
                     <div className="flex justify-between text-xs font-medium">
                       <span>Restructured Loan Amount</span>
-                      <span className="font-mono font-semibold">${simLoanAmount.toLocaleString()}</span>
+                      <span className="font-mono font-semibold">₹${simLoanAmount.toLocaleString()}</span>
                     </div>
                     <input
                       type="range"
@@ -1080,8 +1080,8 @@ export default function BorrowerDetail({
                       className="mt-2 w-full accent-primary"
                     />
                     <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
-                      <span>$5,000</span>
-                      <span>$100,000</span>
+                      <span>₹5,000</span>
+                      <span>₹100,000</span>
                     </div>
                   </div>
 
@@ -1108,7 +1108,7 @@ export default function BorrowerDetail({
                   <div>
                     <div className="flex justify-between text-xs font-medium">
                       <span>Verified Monthly Income</span>
-                      <span className="font-mono font-semibold">${simIncome.toLocaleString()}</span>
+                      <span className="font-mono font-semibold">₹${simIncome.toLocaleString()}</span>
                     </div>
                     <input
                       type="range"
@@ -1120,8 +1120,8 @@ export default function BorrowerDetail({
                       className="mt-2 w-full accent-primary"
                     />
                     <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
-                      <span>$1,000</span>
-                      <span>$25,000</span>
+                      <span>₹1,000</span>
+                      <span>₹25,000</span>
                     </div>
                   </div>
                 </div>
@@ -1159,7 +1159,7 @@ export default function BorrowerDetail({
                           ) : (
                             <TrendingUp className="size-3.5" />
                           )}
-                          {scoreDelta > 0 ? `+${scoreDelta}` : scoreDelta} PD Delta
+                          {scoreDelta > 0 ? `+₹${scoreDelta}` : scoreDelta} PD Delta
                         </span>
                       )}
                     </div>
@@ -1756,7 +1756,7 @@ export default function BorrowerDetail({
                       onChange={(e) => setAltAvgAmount(Number(e.target.value))}
                       className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-xs"
                     />
-                    <span className="text-[10px] text-muted-foreground">$ USD</span>
+                    <span className="text-[10px] text-muted-foreground">₹ INR</span>
                   </div>
                 </div>
 
