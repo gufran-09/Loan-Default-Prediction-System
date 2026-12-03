@@ -117,14 +117,17 @@ export function DocumentUploadDropzone({
       return;
     }
 
+    const isAllowedFile = (f: File) =>
+      validTypes.includes(f.type) || /\.(pdf|png|jpe?g)$/i.test(f.name);
+
     const toProcess = selected.slice(0, remainingSlots);
     for (const file of toProcess) {
-      if (!validTypes.includes(file.type)) {
+      if (!isAllowedFile(file)) {
         setError(`Invalid file type for ${file.name}. Please upload PDF, PNG, or JPEG.`);
         return;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        setError(`${file.name} exceeds 5MB size limit.`);
+      if (file.size > 10 * 1024 * 1024) {
+        setError(`${file.name} exceeds 10MB size limit.`);
         return;
       }
     }
@@ -145,15 +148,28 @@ export function DocumentUploadDropzone({
         if (!res.ok || json.error) {
           throw new Error(`${file.name}: ${json.error?.message || "Failed to process document"}`);
         }
-        if (!json.data?.monthlyIncome || Number(json.data.monthlyIncome) <= 0) {
-          throw new Error(`Could not extract a valid monthly income from ${file.name}.`);
+        if (Array.isArray(json.data?.payslips) && json.data.payslips.length > 1) {
+          for (const entry of json.data.payslips) {
+            if (Number(entry.monthlyIncome) > 0) {
+              parsedBatch.push({
+                documentName: `${entry.label} (${file.name})`,
+                monthlyIncome: Number(entry.monthlyIncome),
+                confidence: entry.confidenceScore || json.data.confidenceScore || 0.94,
+                rawText: (json.data.rawTextSnippets || []).join(" · "),
+              });
+            }
+          }
+        } else {
+          if (!json.data?.monthlyIncome || Number(json.data.monthlyIncome) <= 0) {
+            throw new Error(`Could not extract a valid monthly income from ${file.name}.`);
+          }
+          parsedBatch.push({
+            documentName: file.name,
+            monthlyIncome: Number(json.data.monthlyIncome),
+            confidence: json.data.confidenceScore || json.data.confidence || 0.94,
+            rawText: (json.data.rawTextSnippets || []).join(" · "),
+          });
         }
-        parsedBatch.push({
-          documentName: file.name,
-          monthlyIncome: Number(json.data.monthlyIncome),
-          confidence: json.data.confidenceScore || json.data.confidence || 0.94,
-          rawText: (json.data.rawTextSnippets || []).join(" · "),
-        });
       }
 
       const nextItems = [...items, ...parsedBatch].slice(0, requiredCount);
