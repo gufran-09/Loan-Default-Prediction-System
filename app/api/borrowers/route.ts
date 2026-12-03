@@ -265,16 +265,37 @@ export async function POST(request: Request) {
   try {
     const body = await request.json()
 
-    // Mandatory Payslip OCR Income Reconciliation Gate
+    // Mandatory 6-Month Payslip OCR Income Reconciliation Gate
     const declaredIncome = Number(body.monthly_income || 0)
-    const verifiedIncome = body.verified_income != null ? Number(body.verified_income) : null
+    const payslipIncomes: number[] | null = Array.isArray(body.payslip_incomes)
+      ? body.payslip_incomes.map((v: any) => Number(v)).filter((v: number) => Number.isFinite(v) && v > 0)
+      : null
+
+    if (payslipIncomes !== null && payslipIncomes.length < 6) {
+      return NextResponse.json(
+        {
+          error: {
+            code: 'PAYSLIP_6_MONTHS_REQUIRED',
+            message: `Past 6 months of payslips are required for income verification (${payslipIncomes.length}/6 provided).`,
+          },
+        },
+        { status: 422 }
+      )
+    }
+
+    const verifiedIncome =
+      payslipIncomes && payslipIncomes.length >= 6
+        ? Math.round(payslipIncomes.reduce((sum, val) => sum + val, 0) / payslipIncomes.length)
+        : body.verified_income != null
+          ? Number(body.verified_income)
+          : null
 
     if (!verifiedIncome || verifiedIncome <= 0) {
       return NextResponse.json(
         {
           error: {
             code: 'PAYSLIP_REQUIRED',
-            message: 'Mandatory payslip verification is required before creating a borrower record.',
+            message: 'Mandatory 6-month payslip verification is required before creating a borrower record.',
           },
         },
         { status: 422 }
@@ -287,7 +308,7 @@ export async function POST(request: Request) {
         {
           error: {
             code: 'INCOME_VERIFICATION_FAILED',
-            message: `Application discarded: Declared monthly income ($${declaredIncome.toLocaleString()}) does not match verified payslip income ($${verifiedIncome.toLocaleString()}).`,
+            message: `Application discarded: Declared monthly income ($${declaredIncome.toLocaleString()}) does not match 6-month verified payslip average ($${verifiedIncome.toLocaleString()}).`,
           },
         },
         { status: 422 }

@@ -745,7 +745,22 @@ export default function BorrowerDetail({
               </div>
 
               <div className="mt-5 grid gap-6 md:grid-cols-[1.2fr_1fr]">
-                <DocumentUploadDropzone onParsed={handleIncomeVerified} />
+                <DocumentUploadDropzone
+                  requiredCount={6}
+                  label="Upload Past 6 Months of Payslips (Amazon Textract OCR)"
+                  onMultiParsed={(parsed) => {
+                    if (!parsed) return;
+                    const avgConfidence =
+                      parsed.documents.reduce((s, d) => s + d.confidence, 0) /
+                      Math.max(parsed.documents.length, 1);
+                    handleIncomeVerified({
+                      monthlyIncome: parsed.averageIncome,
+                      confidence: avgConfidence,
+                      rawText: parsed.documents.map((d) => d.documentName).join(", "),
+                      documentName: `${parsed.documents.length} monthly payslips (6-Mo Avg)`,
+                    });
+                  }}
+                />
 
                 <div className="flex flex-col justify-between rounded-lg border bg-muted/20 p-4 text-xs space-y-3">
                   <div>

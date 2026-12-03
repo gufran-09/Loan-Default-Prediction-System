@@ -1,11 +1,24 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { UploadCloud, CheckCircle2, AlertCircle, FileText, Loader2, Sparkles } from "lucide-react";
+import { UploadCloud, CheckCircle2, AlertCircle, Loader2, Sparkles, X } from "lucide-react";
+
+export interface ParsedPayslipItem {
+  documentName: string;
+  monthlyIncome: number;
+  confidence: number;
+  rawText: string;
+}
 
 interface DocumentUploadDropzoneProps {
   onIncomeExtracted?: (income: number, employer?: string) => void;
   onParsed?: (data: { monthlyIncome: number; confidence: number; rawText: string; documentName: string }) => void;
+  onMultiParsed?: (data: {
+    averageIncome: number;
+    incomes: number[];
+    documents: ParsedPayslipItem[];
+  } | null) => void;
+  requiredCount?: number;
   className?: string;
   label?: string;
 }
@@ -13,70 +26,159 @@ interface DocumentUploadDropzoneProps {
 export function DocumentUploadDropzone({
   onIncomeExtracted,
   onParsed,
+  onMultiParsed,
+  requiredCount = 1,
   className = "",
   label = "Upload Payslip or Tax Return (Amazon Textract OCR)",
 }: DocumentUploadDropzoneProps) {
   const [dragActive, setDragActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
+  const [items, setItems] = useState<ParsedPayslipItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const isMulti = requiredCount > 1;
+
+  const notifyMulti = (nextItems: ParsedPayslipItem[]) => {
+    if (!onMultiParsed) return;
+    if (nextItems.length >= requiredCount) {
+      const slice = nextItems.slice(0, requiredCount);
+      const incomes = slice.map((it) => it.monthlyIncome);
+      const averageIncome = Math.round(incomes.reduce((a, b) => a + b, 0) / incomes.length);
+      onMultiParsed({ averageIncome, incomes, documents: slice });
+    } else {
+      onMultiParsed(null);
+    }
+  };
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const file = files[0];
 
-    // File validation
     const validTypes = ["application/pdf", "image/png", "image/jpeg", "image/jpg"];
-    if (!validTypes.includes(file.type)) {
-      setError("Please upload a PDF, PNG, or JPEG file.");
+    const selected = Array.from(files);
+
+    if (!isMulti) {
+      const file = selected[0];
+      if (!validTypes.includes(file.type)) {
+        setError("Please upload a PDF, PNG, or JPEG file.");
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setError("File exceeds 5MB size limit.");
+        return;
+      }
+
+      setLoading(true);
+      setError(null);
+      setResult(null);
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      try {
+        const res = await fetch("/api/documents/parse-income", {
+          method: "POST",
+          body: formData,
+        });
+
+        const json = await res.json();
+        if (!res.ok || json.error) {
+          throw new Error(json.error?.message || "Failed to process document");
+        }
+
+        if (!json.data?.monthlyIncome || Number(json.data.monthlyIncome) <= 0) {
+          throw new Error("Could not extract a valid monthly income amount from this document. Please upload a clear payslip showing Monthly Pay / Gross Salary.");
+        }
+
+        setResult(json.data);
+        if (json.data?.monthlyIncome && onIncomeExtracted) {
+          onIncomeExtracted(json.data.monthlyIncome, json.data.employerName);
+        }
+        if (json.data && onParsed) {
+          onParsed({
+            monthlyIncome: Number(json.data.monthlyIncome),
+            confidence: json.data.confidenceScore || json.data.confidence || 0.94,
+            rawText: (json.data.rawTextSnippets || []).join(' · '),
+            documentName: file.name,
+          });
+        }
+      } catch (err: any) {
+        setError(err?.message || "Amazon Textract extraction error");
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setError("File exceeds 5MB size limit.");
+    // Multi-month mode (e.g., 6 past monthly payslips)
+    const remainingSlots = requiredCount - items.length;
+    if (remainingSlots <= 0) {
+      setError(`All ${requiredCount} payslips are already uploaded. Clear or remove one to replace.`);
       return;
+    }
+
+    const toProcess = selected.slice(0, remainingSlots);
+    for (const file of toProcess) {
+      if (!validTypes.includes(file.type)) {
+        setError(`Invalid file type for ${file.name}. Please upload PDF, PNG, or JPEG.`);
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setError(`${file.name} exceeds 5MB size limit.`);
+        return;
+      }
     }
 
     setLoading(true);
     setError(null);
-    setResult(null);
-
-    const formData = new FormData();
-    formData.append("file", file);
 
     try {
-      const res = await fetch("/api/documents/parse-income", {
-        method: "POST",
-        body: formData,
-      });
-
-      const json = await res.json();
-      if (!res.ok || json.error) {
-        throw new Error(json.error?.message || "Failed to process document");
-      }
-
-      if (!json.data?.monthlyIncome || Number(json.data.monthlyIncome) <= 0) {
-        throw new Error("Could not extract a valid monthly income amount from this document. Please upload a clear payslip showing Monthly Pay / Gross Salary.");
-      }
-
-      setResult(json.data);
-      if (json.data?.monthlyIncome && onIncomeExtracted) {
-        onIncomeExtracted(json.data.monthlyIncome, json.data.employerName);
-      }
-      if (json.data && onParsed) {
-        onParsed({
+      const parsedBatch: ParsedPayslipItem[] = [];
+      for (const file of toProcess) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/documents/parse-income", {
+          method: "POST",
+          body: formData,
+        });
+        const json = await res.json();
+        if (!res.ok || json.error) {
+          throw new Error(`${file.name}: ${json.error?.message || "Failed to process document"}`);
+        }
+        if (!json.data?.monthlyIncome || Number(json.data.monthlyIncome) <= 0) {
+          throw new Error(`Could not extract a valid monthly income from ${file.name}.`);
+        }
+        parsedBatch.push({
+          documentName: file.name,
           monthlyIncome: Number(json.data.monthlyIncome),
           confidence: json.data.confidenceScore || json.data.confidence || 0.94,
-          rawText: (json.data.rawTextSnippets || []).join(' · '),
-          documentName: file.name,
+          rawText: (json.data.rawTextSnippets || []).join(" · "),
         });
       }
+
+      const nextItems = [...items, ...parsedBatch].slice(0, requiredCount);
+      setItems(nextItems);
+      notifyMulti(nextItems);
+      if (inputRef.current) inputRef.current.value = "";
     } catch (err: any) {
       setError(err?.message || "Amazon Textract extraction error");
     } finally {
       setLoading(false);
     }
+  };
+
+  const removeItem = (idx: number) => {
+    const nextItems = items.filter((_, i) => i !== idx);
+    setItems(nextItems);
+    setError(null);
+    notifyMulti(nextItems);
+  };
+
+  const clearAll = () => {
+    setItems([]);
+    setError(null);
+    if (inputRef.current) inputRef.current.value = "";
+    notifyMulti([]);
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -118,6 +220,7 @@ export function DocumentUploadDropzone({
         <input
           ref={inputRef}
           type="file"
+          multiple={isMulti}
           accept=".pdf,.png,.jpg,.jpeg"
           className="hidden"
           onChange={(e) => handleFiles(e.target.files)}
@@ -127,7 +230,9 @@ export function DocumentUploadDropzone({
           <div className="flex flex-col items-center gap-2 py-2">
             <Loader2 className="size-6 animate-spin text-primary" />
             <p className="text-xs text-muted-foreground font-medium">
-              Extracting financial data via Amazon Textract...
+              {isMulti
+                ? `Extracting ${requiredCount}-month payslip data via Amazon Textract...`
+                : "Extracting financial data via Amazon Textract..."}
             </p>
           </div>
         ) : (
@@ -136,10 +241,14 @@ export function DocumentUploadDropzone({
               <UploadCloud className="size-4" />
             </div>
             <p className="text-xs font-medium text-foreground">
-              Click to upload or drag & drop payslip / W-2
+              {isMulti
+                ? `Click to upload or drag & drop past ${requiredCount} months of payslips (${items.length}/${requiredCount})`
+                : "Click to upload or drag & drop payslip / W-2"}
             </p>
             <p className="text-[10px] text-muted-foreground">
-              PDF, PNG, JPEG up to 5MB (Auto-verifies declared income)
+              {isMulti
+                ? `Select up to ${requiredCount} PDF/PNG/JPEG files at once or one by one (max 5MB each)`
+                : "PDF, PNG, JPEG up to 5MB (Auto-verifies declared income)"}
             </p>
           </div>
         )}
@@ -152,7 +261,53 @@ export function DocumentUploadDropzone({
         </div>
       )}
 
-      {result && (
+      {isMulti && items.length > 0 && (
+        <div className="rounded-lg border border-border bg-background/60 p-3 text-xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-foreground flex items-center gap-1.5">
+              <CheckCircle2 className={`size-3.5 ${items.length >= requiredCount ? "text-emerald-500" : "text-amber-500"}`} />
+              {items.length >= requiredCount
+                ? `All ${requiredCount} Months Verified (Avg: $${Math.round(items.reduce((s, i) => s + i.monthlyIncome, 0) / items.length).toLocaleString()}/mo)`
+                : `Uploaded ${items.length} of ${requiredCount} Payslips — Upload ${requiredCount - items.length} more`}
+            </span>
+            <button
+              type="button"
+              onClick={clearAll}
+              className="text-[11px] text-muted-foreground hover:text-destructive transition-colors"
+            >
+              Clear all
+            </button>
+          </div>
+
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {items.map((item, idx) => (
+              <div
+                key={`${item.documentName}-${idx}`}
+                className="flex items-center justify-between rounded border border-border/70 bg-muted/20 px-2.5 py-1.5 text-[11px]"
+              >
+                <span className="truncate max-w-[145px] text-muted-foreground" title={item.documentName}>
+                  M{idx + 1}: {item.documentName}
+                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="font-mono font-semibold text-emerald-500">
+                    ${item.monthlyIncome.toLocaleString()}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeItem(idx)}
+                    className="text-muted-foreground hover:text-destructive"
+                    aria-label={`Remove ${item.documentName}`}
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!isMulti && result && (
         <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-900 dark:text-emerald-300">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 font-semibold">

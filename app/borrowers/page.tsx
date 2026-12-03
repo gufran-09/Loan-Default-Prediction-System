@@ -104,6 +104,7 @@ export default function Borrowers() {
   const [batchFile, setBatchFile] = useState<File | null>(null)
   const [ocrIncomeVerified, setOcrIncomeVerified] = useState(false)
   const [verifiedPayslipIncome, setVerifiedPayslipIncome] = useState<number | null>(null)
+  const [verifiedPayslipIncomes, setVerifiedPayslipIncomes] = useState<number[]>([])
   const [payslipDocName, setPayslipDocName] = useState<string | null>(null)
   const [payslipError, setPayslipError] = useState<string | null>(null)
   const [incomeRejection, setIncomeRejection] = useState<{
@@ -229,6 +230,7 @@ export default function Borrowers() {
     setSavedBorrowerId(null)
     setOcrIncomeVerified(false)
     setVerifiedPayslipIncome(null)
+    setVerifiedPayslipIncomes([])
     setPayslipDocName(null)
     setPayslipError(null)
     setIncomeRejection(null)
@@ -294,9 +296,11 @@ export default function Borrowers() {
     setPayslipError(null)
     setIncomeRejection(null)
 
-    if (!verifiedPayslipIncome || verifiedPayslipIncome <= 0) {
+    if (verifiedPayslipIncomes.length < 6 || !verifiedPayslipIncome || verifiedPayslipIncome <= 0) {
       setCalculatedScore(null)
-      setPayslipError('Payslip verification is mandatory. Please upload a valid payslip or W-2 document before assessing this applicant.')
+      setPayslipError(
+        `6-month payslip verification is mandatory (${verifiedPayslipIncomes.length}/6 uploaded). Please upload all 6 past monthly payslips before assessing this applicant.`
+      )
       return
     }
 
@@ -311,8 +315,8 @@ export default function Borrowers() {
         discrepancyPct,
         reason:
           monthlyIncome > verifiedPayslipIncome
-            ? `Applicant declared $${monthlyIncome.toLocaleString()}/mo, which exceeds Textract-verified payslip income ($${verifiedPayslipIncome.toLocaleString()}/mo) by ${discrepancyPct}%. Application automatically discarded due to income misrepresentation.`
-            : `Applicant declared $${monthlyIncome.toLocaleString()}/mo, which mismatches Textract-verified payslip income ($${verifiedPayslipIncome.toLocaleString()}/mo) by ${discrepancyPct}%. Application automatically discarded pending authentic documentation.`,
+            ? `Applicant declared $${monthlyIncome.toLocaleString()}/mo, which exceeds the 6-month Textract-verified payslip average ($${verifiedPayslipIncome.toLocaleString()}/mo) by ${discrepancyPct}%. Application automatically discarded due to income misrepresentation.`
+            : `Applicant declared $${monthlyIncome.toLocaleString()}/mo, which mismatches the 6-month Textract-verified payslip average ($${verifiedPayslipIncome.toLocaleString()}/mo) by ${discrepancyPct}%. Application automatically discarded pending authentic documentation.`,
       })
       return
     }
@@ -428,6 +432,7 @@ export default function Borrowers() {
         tenure_months: tenure,
         monthly_income: monthlyIncome,
         verified_income: verifiedPayslipIncome,
+        payslip_incomes: verifiedPayslipIncomes,
         employment_status: employment,
         marital_status: maritalStatus,
         collateral_type: collateralType,
@@ -773,33 +778,45 @@ export default function Borrowers() {
                     </div>
                   </div>
 
-                  {/* Mandatory Payslip OCR Extraction & Income Reconciliation */}
+                  {/* Mandatory 6-Month Payslip OCR Extraction & Income Reconciliation */}
                   <div className="mt-3 rounded-lg border border-primary/25 bg-muted/20 p-3 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <FileCheck2 className="size-4 text-emerald-400" />
                         <span className="text-xs font-semibold text-foreground">
-                          Payslip OCR Income Verification (Amazon Textract)
+                          6-Month Payslip OCR Verification (Amazon Textract)
                         </span>
                       </div>
-                      <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                        Required · Mandatory
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${verifiedPayslipIncomes.length >= 6 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-primary/15 text-primary'}`}>
+                        {verifiedPayslipIncomes.length >= 6
+                          ? '6/6 Verified · Ready'
+                          : `6 Months Required (${verifiedPayslipIncomes.length}/6)`}
                       </span>
                     </div>
                     <DocumentUploadDropzone
-                      onParsed={(parsed: { monthlyIncome: number; documentName: string }) => {
-                        setVerifiedPayslipIncome(parsed.monthlyIncome)
-                        setPayslipDocName(parsed.documentName)
-                        setOcrIncomeVerified(true)
-                        setPayslipError(null)
-                        setIncomeRejection(null)
+                      requiredCount={6}
+                      label="Upload Past 6 Months of Payslips (Amazon Textract OCR)"
+                      onMultiParsed={(parsed) => {
+                        if (parsed) {
+                          setVerifiedPayslipIncome(parsed.averageIncome)
+                          setVerifiedPayslipIncomes(parsed.incomes)
+                          setPayslipDocName(`${parsed.documents.length} monthly payslips`)
+                          setOcrIncomeVerified(true)
+                          setPayslipError(null)
+                          setIncomeRejection(null)
+                        } else {
+                          setVerifiedPayslipIncome(null)
+                          setVerifiedPayslipIncomes([])
+                          setPayslipDocName(null)
+                          setOcrIncomeVerified(false)
+                        }
                         recordRevision()
                       }}
                     />
-                    {verifiedPayslipIncome != null && (
+                    {verifiedPayslipIncome != null && verifiedPayslipIncomes.length >= 6 && (
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 rounded-md border bg-background/60 px-3 py-2 text-[11px]">
                         <span className="text-muted-foreground">
-                          Declared: <strong className="font-mono text-foreground">${monthlyIncome.toLocaleString()}</strong> vs. Payslip ({payslipDocName}):{' '}
+                          Declared: <strong className="font-mono text-foreground">${monthlyIncome.toLocaleString()}</strong> vs. 6-Mo Avg ({payslipDocName}):{' '}
                           <strong className="font-mono text-foreground">${verifiedPayslipIncome.toLocaleString()}</strong>
                         </span>
                         {Math.abs(monthlyIncome - verifiedPayslipIncome) <= Math.max(250, verifiedPayslipIncome * 0.10) ? (
