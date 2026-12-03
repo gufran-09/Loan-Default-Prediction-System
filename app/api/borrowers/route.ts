@@ -467,6 +467,26 @@ export async function POST(request: Request) {
       } catch {
         // Non-blocking fallback
       }
+
+      if (initialBucket === 'high' || initialBucket === 'critical' || initialScore >= 0.6) {
+        try {
+          const { sendCriticalRiskAlert } = await import('@/lib/aws/sns')
+          await sendCriticalRiskAlert({
+            borrowerId: borrowerPayload.external_id || borrowerId,
+            borrowerName: borrowerPayload.full_name,
+            score: Math.round(initialScore * 1000),
+            bucket: String(initialBucket).toUpperCase(),
+            reasons: [
+              {
+                rank: 1,
+                reason: `New ${String(initialBucket).toUpperCase()} risk application saved (PD ${(initialScore * 100).toFixed(1)}%) — 6-month verified income $${verifiedIncome.toLocaleString()}/mo.`,
+              },
+            ],
+          })
+        } catch (snsErr) {
+          console.warn('Initial SNS alert dispatch failed:', snsErr)
+        }
+      }
     }
 
     return NextResponse.json({ data: sbData || { id: borrowerId, ...borrowerPayload } }, { status: 201 })
