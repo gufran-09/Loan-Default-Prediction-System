@@ -93,6 +93,7 @@ export default function Borrowers() {
   const [calculatedScore, setCalculatedScore] = useState<any>(null)
   const [savingApplicant, setSavingApplicant] = useState(false)
   const [savedBorrowerId, setSavedBorrowerId] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [sessionStartTime, setSessionStartTime] = useState<string | null>(null)
   const [revisionCount, setRevisionCount] = useState(0)
 
@@ -228,6 +229,7 @@ export default function Borrowers() {
   const openScorer = () => {
     setCalculatedScore(null)
     setSavedBorrowerId(null)
+    setSaveError(null)
     setOcrIncomeVerified(false)
     setVerifiedPayslipIncome(null)
     setVerifiedPayslipIncomes([])
@@ -420,11 +422,13 @@ export default function Borrowers() {
   const saveAndUnderwrite = async () => {
     if (!calculatedScore) return
     setSavingApplicant(true)
+    setSaveError(null)
     try {
       const sanitizedLoanType = (loanType === 'Personal' || loanType === 'Personal Loan') ? 'Other' : loanType
+      const emailSlug = applicantName.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '') || 'applicant'
       const payload = {
         full_name: applicantName,
-        email: `${applicantName.toLowerCase().replace(/\s+/g, '.')}@example.com`,
+        email: `${emailSlug}.${Date.now().toString(36)}@example.com`,
         loan_type: sanitizedLoanType,
         loan_amount: loanAmount,
         outstanding_balance: loanAmount,
@@ -461,6 +465,11 @@ export default function Borrowers() {
         body: JSON.stringify(payload),
       })
       const result = await res.json()
+
+      if (!res.ok || result.error) {
+        setSaveError(result.error?.message || 'Failed to save applicant record.')
+        return
+      }
 
       if (result.data?.id) {
         const newId = result.data.id
@@ -503,6 +512,7 @@ export default function Borrowers() {
       }
     } catch (err: any) {
       console.error('Failed to save applicant:', err)
+      setSaveError(err?.message || 'Network error while saving applicant.')
     } finally {
       setSavingApplicant(false)
     }
@@ -1122,14 +1132,20 @@ export default function Borrowers() {
                     {calculatedScore.recommendation}
                   </div>
 
-                  <div className="mt-4 pt-4 border-t flex items-center justify-between">
+                  <div className="mt-4 pt-4 border-t flex flex-col gap-2">
+                    {saveError && (
+                      <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                        {saveError}
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2">
                     {savedBorrowerId ? (
                       <Link
                         href={`/borrowers/${savedBorrowerId}`}
                         className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-500"
                       >
                         <CheckCircle2 className="size-4" />
-                        Open Monitored Underwriting File →
+                        View Applicant Record →
                       </Link>
                     ) : (
                       <button
@@ -1154,6 +1170,7 @@ export default function Borrowers() {
                     <span className="text-[11px] text-muted-foreground">
                       Amazon RDS PostgreSQL 16 · Audit Logged
                     </span>
+                    </div>
                   </div>
                 </div>
               )}
