@@ -292,7 +292,7 @@ export default function Analytics() {
             </p>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="font-mono text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-                +₹${(capitalSaved / 1_000_000).toFixed(2)}M
+                +₹{(capitalSaved / 1_000_000).toFixed(2)}M
               </span>
               <span className="text-xs text-emerald-700 dark:text-emerald-400">
                 Direct Loss Avoidance
