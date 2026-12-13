@@ -23,6 +23,7 @@ export interface ExtractedIncomeData {
   averageIncome?: number
   monthsDetected?: number
   payslips?: ExtractedPayslipEntry[]
+  employeeName?: string
   employerName?: string
   confidenceScore: number
   rawTextSnippets: string[]
@@ -44,7 +45,7 @@ function parseAmountCandidates(text: string): number[] {
     // Skip 4-digit years like 2018 or 2026 unless formatted with decimals or commas
     if (/^(?:19|20)\d{2}$/.test(raw) && !m[1].includes(',')) continue
     const val = parseFloat(raw)
-    if (Number.isFinite(val) && val > 500 && val < 5000000) {
+    if (Number.isFinite(val) && val >= 1000 && val < 5000000) {
       results.push(Math.round(val))
     }
   }
@@ -66,7 +67,7 @@ function matchLabelInLines(secLines: string[], labelRe: RegExp): number | undefi
       // Check next up to 8 lines (handles table layouts where ₹ 13510.00 is below NET WAGES PAID)
       for (let j = 1; j <= 8 && i + j < secLines.length; j++) {
         const nextLine = secLines[i + j]
-        if (/\b(?:total\s*ded|epf|esi|tds|advance|loan\s*rec)\b/i.test(nextLine)) continue
+        if (/\b(?:total\s*ded|epf|esi|tds|advance|loan\s*rec|ince\/bonus|bonus|mobile|fest)\b/i.test(nextLine)) continue
         const nextCandidates = parseAmountCandidates(nextLine)
         if (nextCandidates.length > 0) {
           return nextCandidates[0]
@@ -174,6 +175,26 @@ function extractMonthlyPayslipsFromLines(lines: string[]): ExtractedPayslipEntry
   return extracted
 }
 
+function extractEmployeeName(lines: string[]): string | undefined {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim()
+    const m = line.match(/^(?:name\s+of\s+(?:the\s+)?employee|employee\s+name)\s*[:\-]?\s*(.*)$/i)
+    if (m) {
+      const inline = (m[1] || '').trim()
+      if (inline && inline.length >= 3 && !/date|id\.?no|father/i.test(inline)) {
+        return inline
+      }
+      if (i + 1 < lines.length) {
+        const nextLine = lines[i + 1].trim()
+        if (nextLine && nextLine.length >= 3 && !/date|id\.?no|father|pf\s*a\/c/i.test(nextLine)) {
+          return nextLine
+        }
+      }
+    }
+  }
+  return undefined
+}
+
 async function detectLinesForSingleDocument(client: TextractClient, bytes: Uint8Array): Promise<string[]> {
   const command = new DetectDocumentTextCommand({
     Document: { Bytes: bytes },
@@ -223,6 +244,7 @@ export async function parseBorrowerIncomeDocument(documentBytes: Uint8Array): Pr
     }
 
     const payslips = extractMonthlyPayslipsFromLines(allLines)
+    const employeeName = extractEmployeeName(allLines)
     const averageIncome =
       payslips.length > 0
         ? Math.round(payslips.reduce((sum, p) => sum + p.monthlyIncome, 0) / payslips.length)
@@ -233,6 +255,7 @@ export async function parseBorrowerIncomeDocument(documentBytes: Uint8Array): Pr
       averageIncome,
       monthsDetected: payslips.length,
       payslips,
+      employeeName,
       confidenceScore: payslips.length > 0 ? 0.94 : 0,
       rawTextSnippets: allLines.slice(0, 12),
     }
