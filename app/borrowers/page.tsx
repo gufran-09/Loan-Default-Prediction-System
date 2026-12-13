@@ -630,7 +630,7 @@ export default function Borrowers() {
                         <p className="font-mono text-xs text-muted-foreground">{r.external_id}</p>
                       </td>
                       <td className="px-5 py-4 text-muted-foreground">{r.loan_type}</td>
-                      <td className="px-5 py-4 font-mono">₹${Number(r.outstanding_balance).toLocaleString()}</td>
+                      <td className="px-5 py-4 font-mono">₹{Number(r.outstanding_balance).toLocaleString()}</td>
                       <td className="px-5 py-4">
                         <span className={badgeClass(s?.bucket)}>{s ? `${s.bucket} · ${s.score}` : 'Pending'}</span>
                       </td>
@@ -811,6 +811,9 @@ export default function Borrowers() {
                           setVerifiedPayslipIncome(parsed.averageIncome)
                           setVerifiedPayslipIncomes(parsed.incomes)
                           setPayslipDocName(`${parsed.documents.length} monthly payslips`)
+                          if (parsed.employeeName && (!applicantName || applicantName === 'Jordan Taylor')) {
+                            setApplicantName(parsed.employeeName)
+                          }
                           setOcrIncomeVerified(true)
                           setPayslipError(null)
                           setIncomeRejection(null)
@@ -826,8 +829,8 @@ export default function Borrowers() {
                     {verifiedPayslipIncome != null && verifiedPayslipIncomes.length >= 6 && (
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 rounded-md border bg-background/60 px-3 py-2 text-[11px]">
                         <span className="text-muted-foreground">
-                          Declared: <strong className="font-mono text-foreground">₹${monthlyIncome.toLocaleString()}</strong> vs. 6-Mo Avg ({payslipDocName}):{' '}
-                          <strong className="font-mono text-foreground">₹${verifiedPayslipIncome.toLocaleString()}</strong>
+                          Declared: <strong className="font-mono text-foreground">₹{monthlyIncome.toLocaleString()}</strong> vs. 6-Mo Avg ({payslipDocName}):{' '}
+                          <strong className="font-mono text-foreground">₹{verifiedPayslipIncome.toLocaleString()}</strong>
                         </span>
                         {Math.abs(monthlyIncome - verifiedPayslipIncome) <= Math.max(250, verifiedPayslipIncome * 0.10) ? (
                           <span className="font-semibold text-emerald-500">✓ Matched (Within 10% Tolerance)</span>
@@ -1094,11 +1097,11 @@ export default function Borrowers() {
                   <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] font-mono">
                     <div className="rounded bg-background/60 p-2">
                       <span className="text-muted-foreground block">Declared</span>
-                      <strong className="text-foreground">₹${incomeRejection.declared.toLocaleString()}/mo</strong>
+                      <strong className="text-foreground">₹{incomeRejection.declared.toLocaleString()}/mo</strong>
                     </div>
                     <div className="rounded bg-background/60 p-2">
                       <span className="text-muted-foreground block">Payslip OCR</span>
-                      <strong className="text-emerald-500">₹${incomeRejection.verified.toLocaleString()}/mo</strong>
+                      <strong className="text-emerald-500">₹{incomeRejection.verified.toLocaleString()}/mo</strong>
                     </div>
                     <div className="rounded bg-background/60 p-2">
                       <span className="text-muted-foreground block">Variance</span>
