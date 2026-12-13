@@ -6,6 +6,7 @@ import { UploadCloud, CheckCircle2, AlertCircle, Loader2, Sparkles, X } from "lu
 export interface ParsedPayslipItem {
   documentName: string;
   monthlyIncome: number;
+  employeeName?: string;
   confidence: number;
   rawText: string;
 }
@@ -16,6 +17,7 @@ interface DocumentUploadDropzoneProps {
   onMultiParsed?: (data: {
     averageIncome: number;
     incomes: number[];
+    employeeName?: string;
     documents: ParsedPayslipItem[];
   } | null) => void;
   requiredCount?: number;
@@ -45,7 +47,8 @@ export function DocumentUploadDropzone({
       const slice = nextItems.slice(0, requiredCount);
       const incomes = slice.map((it) => it.monthlyIncome);
       const averageIncome = Math.round(incomes.reduce((a, b) => a + b, 0) / incomes.length);
-      onMultiParsed({ averageIncome, incomes, documents: slice });
+      const employeeName = slice.find((it) => it.employeeName)?.employeeName;
+      onMultiParsed({ averageIncome, incomes, employeeName, documents: slice });
     } else {
       onMultiParsed(null);
     }
@@ -154,6 +157,7 @@ export function DocumentUploadDropzone({
               parsedBatch.push({
                 documentName: `${entry.label} (${file.name})`,
                 monthlyIncome: Number(entry.monthlyIncome),
+                employeeName: json.data.employeeName,
                 confidence: entry.confidenceScore || json.data.confidenceScore || 0.94,
                 rawText: (json.data.rawTextSnippets || []).join(" · "),
               });
@@ -164,8 +168,9 @@ export function DocumentUploadDropzone({
             throw new Error(`Could not extract a valid monthly income from ${file.name}.`);
           }
           parsedBatch.push({
-            documentName: file.name,
+            documentName: json.data?.payslips?.[0]?.label ? `${json.data.payslips[0].label} (${file.name})` : file.name,
             monthlyIncome: Number(json.data.monthlyIncome),
+            employeeName: json.data.employeeName,
             confidence: json.data.confidenceScore || json.data.confidence || 0.94,
             rawText: (json.data.rawTextSnippets || []).join(" · "),
           });
@@ -279,17 +284,24 @@ export function DocumentUploadDropzone({
 
       {isMulti && items.length > 0 && (
         <div className="rounded-lg border border-border bg-background/60 p-3 text-xs space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold text-foreground flex items-center gap-1.5">
-              <CheckCircle2 className={`size-3.5 ${items.length >= requiredCount ? "text-emerald-500" : "text-amber-500"}`} />
-              {items.length >= requiredCount
-                ? `All ${requiredCount} Months Verified (Avg: ₹${Math.round(items.reduce((s, i) => s + i.monthlyIncome, 0) / items.length).toLocaleString()}/mo)`
-                : `Uploaded ${items.length} of ${requiredCount} Payslips — Upload ${requiredCount - items.length} more`}
-            </span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-col gap-0.5">
+              <span className="font-semibold text-foreground flex items-center gap-1.5">
+                <CheckCircle2 className={`size-3.5 ${items.length >= requiredCount ? "text-emerald-500" : "text-amber-500"}`} />
+                {items.length >= requiredCount
+                  ? `All ${requiredCount} Months Verified (Avg: ₹${Math.round(items.reduce((s, i) => s + i.monthlyIncome, 0) / items.length).toLocaleString()}/mo)`
+                  : `Uploaded ${items.length} of ${requiredCount} Payslips — Upload ${requiredCount - items.length} more`}
+              </span>
+              {items.find((it) => it.employeeName)?.employeeName && (
+                <span className="text-[11px] text-emerald-400 font-medium pl-5">
+                  Employee Name (OCR): {items.find((it) => it.employeeName)?.employeeName}
+                </span>
+              )}
+            </div>
             <button
               type="button"
               onClick={clearAll}
-              className="text-[11px] text-muted-foreground hover:text-destructive transition-colors"
+              className="text-[11px] text-muted-foreground hover:text-destructive transition-colors shrink-0"
             >
               Clear all
             </button>
