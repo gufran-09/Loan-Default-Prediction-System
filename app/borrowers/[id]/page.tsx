@@ -768,7 +768,7 @@ export default function BorrowerDetail({
                     <div className="mt-3 space-y-2">
                       <div className="flex justify-between py-1 border-b">
                         <span className="text-muted-foreground">Declared Monthly Income:</span>
-                        <span className="font-mono font-medium">₹${Number(data.borrower?.monthly_income || 0).toLocaleString()}</span>
+                        <span className="font-mono font-medium">₹{Number(data.borrower?.monthly_income || 0).toLocaleString()}</span>
                       </div>
                       <div className="flex justify-between py-1 border-b">
                         <span className="text-muted-foreground">Textract Verified Income:</span>
@@ -983,7 +983,7 @@ export default function BorrowerDetail({
                                 {(Number(ac.on_time_payment_rate) * 100).toFixed(0)}%
                               </span>
                             </td>
-                            <td className="px-4 py-3 font-mono">₹${Number(ac.average_monthly_amount).toFixed(2)}</td>
+                            <td className="px-4 py-3 font-mono">₹{Number(ac.average_monthly_amount).toFixed(2)}</td>
                             <td className="px-4 py-3 text-muted-foreground">{new Date(ac.last_updated).toLocaleDateString()}</td>
                           </tr>
                         ))}
@@ -1068,7 +1068,7 @@ export default function BorrowerDetail({
                   <div>
                     <div className="flex justify-between text-xs font-medium">
                       <span>Restructured Loan Amount</span>
-                      <span className="font-mono font-semibold">₹${simLoanAmount.toLocaleString()}</span>
+                      <span className="font-mono font-semibold">₹{simLoanAmount.toLocaleString()}</span>
                     </div>
                     <input
                       type="range"
@@ -1108,7 +1108,7 @@ export default function BorrowerDetail({
                   <div>
                     <div className="flex justify-between text-xs font-medium">
                       <span>Verified Monthly Income</span>
-                      <span className="font-mono font-semibold">₹${simIncome.toLocaleString()}</span>
+                      <span className="font-mono font-semibold">₹{simIncome.toLocaleString()}</span>
                     </div>
                     <input
                       type="range"
@@ -1159,7 +1159,7 @@ export default function BorrowerDetail({
                           ) : (
                             <TrendingUp className="size-3.5" />
                           )}
-                          {scoreDelta > 0 ? `+₹${scoreDelta}` : scoreDelta} PD Delta
+                          {scoreDelta > 0 ? `+${scoreDelta}` : scoreDelta} PD Delta
                         </span>
                       )}
                     </div>
